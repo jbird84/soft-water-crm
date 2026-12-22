@@ -4,6 +4,7 @@ import { useActionState } from "react";
 import { signIn } from "@/modules/auth/actions";
 import { Button } from "@/ui/Button";
 import { Field, FormError, Input } from "@/ui/Field";
+import { PasswordInput } from "@/ui/PasswordInput";
 
 export function LoginForm() {
   const [state, action, pending] = useActionState(signIn, null);
@@ -14,7 +15,7 @@ export function LoginForm() {
         <Input name="email" type="email" autoComplete="email" required autoFocus />
       </Field>
       <Field label="Password">
-        <Input name="password" type="password" autoComplete="current-password" required />
+        <PasswordInput name="password" autoComplete="current-password" required />
       </Field>
       <FormError message={state && !state.ok ? state.error : null} />
       <Button type="submit" disabled={pending} className="w-full">

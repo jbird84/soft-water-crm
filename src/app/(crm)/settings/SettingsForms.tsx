@@ -6,6 +6,7 @@ import type { Settings } from "@/modules/settings/service";
 import { changeMyPasswordAction } from "@/modules/users/actions";
 import { Button } from "@/ui/Button";
 import { Field, FormError, Input } from "@/ui/Field";
+import { PasswordInput } from "@/ui/PasswordInput";
 
 function Saved({ message }: { message?: string }) {
   return message ? <p className="text-sm text-brand-strong">{message}</p> : null;
@@ -17,7 +18,7 @@ export function MyPasswordForm() {
     <form action={action} className="flex flex-wrap items-end gap-3">
       <div className="min-w-60 flex-1">
         <Field label="New password" hint="At least 10 characters">
-          <Input name="password" type="password" autoComplete="new-password" minLength={10} required />
+          <PasswordInput name="password" autoComplete="new-password" minLength={10} required />
         </Field>
       </div>
       <Button type="submit" disabled={pending} className="mb-5">

@@ -4,6 +4,7 @@ import { useActionState } from "react";
 import { createFirstAdmin } from "@/modules/auth/actions";
 import { Button } from "@/ui/Button";
 import { Field, FormError, Input } from "@/ui/Field";
+import { PasswordInput } from "@/ui/PasswordInput";
 
 export function SetupForm() {
   const [state, action, pending] = useActionState(createFirstAdmin, null);
@@ -17,7 +18,7 @@ export function SetupForm() {
         <Input name="email" type="email" autoComplete="email" required />
       </Field>
       <Field label="Password" hint="At least 10 characters">
-        <Input name="password" type="password" autoComplete="new-password" minLength={10} required />
+        <PasswordInput name="password" autoComplete="new-password" minLength={10} required />
       </Field>
       <FormError message={state && !state.ok ? state.error : null} />
       <Button type="submit" disabled={pending} className="w-full">
