@@ -1,0 +1,79 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useActionState, useState } from "react";
+import { createLeadAction } from "@/modules/leads/actions";
+import { Button } from "@/ui/Button";
+import { Field, FormError, Input } from "@/ui/Field";
+import { Modal } from "@/ui/Modal";
+
+/** For phone-in or walk-in jobs. Website orders come in on their own. */
+export function AddLeadButton({ canSetPrice }: { canSetPrice: boolean }) {
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  const [state, action, pending] = useActionState(async (prev: unknown, form: FormData) => {
+    const result = await createLeadAction(prev, form);
+    if (result.ok) {
+      setOpen(false);
+      router.push(`/leads/${result.data}`);
+    }
+    return result;
+  }, null);
+
+  return (
+    <>
+      <Button onClick={() => setOpen(true)}>Add lead</Button>
+      <Modal open={open} onClose={() => setOpen(false)} title="Add a lead">
+        <form action={action} className="grid gap-4 sm:grid-cols-2">
+          <Field label="Name">
+            <Input name="name" required />
+          </Field>
+          <Field label="Phone" hint="If they're already in the CRM, the lead joins their profile">
+            <Input name="phone" type="tel" required />
+          </Field>
+          <div className="sm:col-span-2">
+            <Field label="Job">
+              <Input name="title" placeholder="Water Softener" required />
+            </Field>
+          </div>
+          {canSetPrice && (
+            <Field label="Price">
+              <Input name="price" inputMode="decimal" placeholder="2,888" />
+            </Field>
+          )}
+          <Field label="Install date">
+            <Input name="installDate" type="date" />
+          </Field>
+          <Field label="Email">
+            <Input name="email" type="email" />
+          </Field>
+          <Field label="Street address">
+            <Input name="address" />
+          </Field>
+          <Field label="City">
+            <Input name="city" />
+          </Field>
+          <div className="grid grid-cols-2 gap-4">
+            <Field label="State">
+              <Input name="state" maxLength={2} />
+            </Field>
+            <Field label="ZIP">
+              <Input name="zip" inputMode="numeric" maxLength={5} />
+            </Field>
+          </div>
+          <div className="sm:col-span-2">
+            <FormError message={state && !state.ok ? state.error : null} />
+          </div>
+          <div className="flex justify-end gap-2 sm:col-span-2">
+            <Button variant="secondary" onClick={() => setOpen(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" disabled={pending}>
+              {pending ? "Adding…" : "Add lead"}
+            </Button>
+          </div>
+        </form>
+      </Modal>
+    </>
+  );
+}

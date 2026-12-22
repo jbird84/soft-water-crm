@@ -1,0 +1,65 @@
+// Runs the migrations against an in-memory Postgres (PGlite) with a stub of
+// Supabase's auth schema and roles, then exercises the CRM functions.
+// Usage: node scripts/test-sql.mjs
+import { PGlite } from "@electric-sql/pglite";
+import { readdirSync, readFileSync } from "node:fs";
+
+const db = new PGlite();
+await db.exec(`
+  create role anon; create role authenticated; create role service_role;
+  create schema auth;
+  create table auth.users (id uuid primary key default gen_random_uuid(), email text);
+`);
+const dir = new URL("../supabase/migrations/", import.meta.url);
+for (const file of readdirSync(dir).sort()) {
+  await db.exec(readFileSync(new URL(file, dir), "utf8"));
+  console.log("ran", file);
+}
+
+const one = async (sql, params) => (await db.query(sql, params)).rows[0];
+const check = (label, cond) => {
+  if (!cond) throw new Error("FAILED: " + label);
+  console.log("ok", label);
+};
+
+const stage = async (key) => (await one("select id from pipeline_stages where system_key=$1", [key])).id;
+const contact = await one("insert into contacts (phone, first_name) values ('+13145551234','Jane') returning id");
+const lead = await one(
+  "insert into leads (contact_id, stage_id, title, total_cents) values ($1,$2,'Water Softener',288800) returning id",
+  [contact.id, await stage("unpaid")],
+);
+const pay = (amount, pi) =>
+  one("select crm_record_payment($1,$2,$3,'deposit','stripe',$4,null,null) as r", [contact.id, lead.id, amount, pi]);
+const leadStage = async () =>
+  (await one("select s.system_key from leads l join pipeline_stages s on s.id=l.stage_id where l.id=$1", [lead.id])).system_key;
+
+check("deposit recorded", (await pay(30000, "pi_1")).r === true);
+check("moved to partial", (await leadStage()) === "partial");
+check("retry ignored", (await pay(30000, "pi_1")).r === false);
+check("paid_cents once", (await one("select paid_cents from leads where id=$1", [lead.id])).paid_cents === 30000);
+await pay(258800, "pi_2");
+check("moved to paid", (await leadStage()) === "paid");
+
+let threw = false;
+try { await db.query("select crm_complete_lead($1,'done',null)", [lead.id]); } catch { threw = true; }
+check("can't complete outside Installed", threw);
+
+await db.query("update leads set stage_id=$2 where id=$1", [lead.id, await stage("installed")]);
+threw = false;
+try { await db.query("select crm_complete_lead($1,'  ',null)", [lead.id]); } catch { threw = true; }
+check("note required", threw);
+await db.query("select crm_complete_lead($1,'Installed, customer happy',null)", [lead.id]);
+check("customer_since set", (await one("select customer_since from contacts where id=$1", [contact.id])).customer_since);
+
+const lead2 = await one(
+  "insert into leads (contact_id, stage_id, title, total_cents) values ($1,$2,'Filter',5000) returning id",
+  [contact.id, await stage("unpaid")],
+);
+await db.query("select crm_move_to_follow_up($1,'Not ready yet',null)", [lead2.id]);
+check("follow_up", (await one("select status from leads where id=$1", [lead2.id])).status === "follow_up");
+const stats = await one("select * from crm_stats(null, now() + interval '1 day')");
+console.log(stats);
+check("stats", stats.completed == 1 && stats.lost == 1 && stats.money_cents == 288800);
+await db.query("select crm_reopen_lead($1,$2,null)", [lead2.id, await stage("unpaid")]);
+check("reopened", (await one("select status from leads where id=$1", [lead2.id])).status === "open");
+console.log((await db.query("select kind, body from activity order by created_at")).rows);
