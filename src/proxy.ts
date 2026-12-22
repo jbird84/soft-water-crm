@@ -26,10 +26,12 @@ export async function proxy(request: NextRequest) {
     },
   );
 
-  const { data } = await supabase.auth.getUser();
+  // Checks the signed token locally (no trip to Supabase) and refreshes it
+  // when it's about to expire.
+  const { data } = await supabase.auth.getClaims();
   const isPublic = PUBLIC_PATHS.some((p) => request.nextUrl.pathname.startsWith(p));
 
-  if (!data.user && !isPublic) {
+  if (!data?.claims && !isPublic) {
     return NextResponse.redirect(new URL("/login", request.url));
   }
   return response;

@@ -19,13 +19,15 @@ export type Viewer = {
  * actions can call it as often as they like.
  */
 export const getViewer = cache(async (): Promise<Viewer | null> => {
-  const { data } = await (await authClient()).auth.getUser();
-  if (!data.user) return null;
+  // Verifies the sign-in token's signature locally, without a trip to Supabase.
+  const { data } = await (await authClient()).auth.getClaims();
+  const userId = data?.claims.sub;
+  if (!userId) return null;
 
   const { data: row } = await db()
     .from("crm_users")
     .select("id, name, email, role, active")
-    .eq("id", data.user.id)
+    .eq("id", userId)
     .maybeSingle();
   if (!row?.active) return null;
 
