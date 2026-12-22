@@ -13,7 +13,8 @@ type EnvName =
   | "INTAKE_SECRET";
 
 export function env(name: EnvName): string {
-  const value = process.env[name];
+  // Trimmed: a stray space pasted into a dashboard shouldn't break anything.
+  const value = process.env[name]?.trim();
   if (!value) throw new Error(`Missing env var ${name}`);
   return value;
 }
