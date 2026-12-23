@@ -72,8 +72,10 @@ function toView(r: JoinedRow, viewer: Viewer): LeadView {
       name: contact.name,
       phone: contact.phone,
       email: contact.email,
+      address: contact.address,
       city: contact.city,
       state: contact.state,
+      zip: contact.zip,
       birthDate: contact.birthDate,
       hasCardOnFile: contact.hasCardOnFile,
     },
@@ -123,6 +125,20 @@ export async function listFollowUps(viewer: Viewer, search = ""): Promise<LeadVi
 export async function listLeadsForContact(contactId: string, viewer: Viewer): Promise<LeadView[]> {
   const rows = unwrap(
     await db().from("leads").select(SELECT_JOINED).eq("contact_id", contactId).order("created_at", { ascending: false }),
+  ) as unknown as JoinedRow[];
+  return rows.map((r) => toView(r, viewer));
+}
+
+/** Scheduled installs between two dates (inclusive), soonest first; lost jobs left out. */
+export async function listInstalls(viewer: Viewer, from: string, to: string): Promise<LeadView[]> {
+  const rows = unwrap(
+    await db()
+      .from("leads")
+      .select(SELECT_JOINED)
+      .neq("status", "follow_up")
+      .gte("install_date", from)
+      .lte("install_date", to)
+      .order("install_date"),
   ) as unknown as JoinedRow[];
   return rows.map((r) => toView(r, viewer));
 }

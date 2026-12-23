@@ -2,10 +2,11 @@ import Link from "next/link";
 
 const TABS = [
   { href: "/overview", label: "Stats" },
+  { href: "/overview/today", label: "Today" },
   { href: "/overview/calendar", label: "Calendar" },
 ] as const;
 
-/** Stats | Calendar, under the Overview tab. */
+/** Stats | Today | Calendar, under the Overview tab. */
 export function OverviewTabs({ current }: { current: (typeof TABS)[number]["href"] }) {
   return (
     <nav className="mb-6 flex gap-6 border-b border-border" aria-label="Overview">

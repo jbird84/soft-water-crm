@@ -62,7 +62,7 @@ async function shipments(from: string, to: string): Promise<CalendarEvent[]> {
 }
 
 /** Customers only (anyone with a scheduled or completed job). */
-async function birthdays(from: string, to: string): Promise<CalendarEvent[]> {
+export async function birthdays(from: string, to: string): Promise<CalendarEvent[]> {
   const rows = unwrap(
     await db().from("contacts").select("id, first_name, last_name, birth_date").not("customer_since", "is", null).not("birth_date", "is", null),
   ) as { id: string; first_name: string; last_name: string; birth_date: string }[];

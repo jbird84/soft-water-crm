@@ -29,8 +29,11 @@ export type Shipment = {
   customerProductId: string;
   contactId: string;
   contactName: string;
+  phone: string;
+  address: string | null;
   city: string | null;
   state: string | null;
+  zip: string | null;
   productName: string;
   quantity: number;
 };
@@ -45,7 +48,17 @@ type Row = {
   product: { name: string; billing: Billing; interval_months: number | null; price_cents: number };
 };
 
-type ActiveRow = Row & { contact: { first_name: string; last_name: string; city: string | null; state: string | null } };
+type ActiveRow = Row & {
+  contact: {
+    first_name: string;
+    last_name: string;
+    phone: string;
+    address: string | null;
+    city: string | null;
+    state: string | null;
+    zip: string | null;
+  };
+};
 
 const toCustomerProduct = (r: Row): CustomerProduct => ({
   id: r.id,
@@ -86,7 +99,7 @@ export async function listShipments(from: string, to: string): Promise<Shipment[
   const rows = unwrap(
     await db()
       .from("customer_products")
-      .select(`*, ${PRODUCT}, contact:contacts(first_name, last_name, city, state)`)
+      .select(`*, ${PRODUCT}, contact:contacts(first_name, last_name, phone, address, city, state, zip)`)
       .is("cancelled_at", null),
   ) as unknown as ActiveRow[];
 
@@ -97,8 +110,11 @@ export async function listShipments(from: string, to: string): Promise<Shipment[
         customerProductId: r.id,
         contactId: r.contact_id,
         contactName: [r.contact.first_name, r.contact.last_name].filter(Boolean).join(" ") || "No name",
+        phone: r.contact.phone,
+        address: r.contact.address,
         city: r.contact.city,
         state: r.contact.state,
+        zip: r.contact.zip,
         productName: r.product.name,
         quantity: r.quantity,
       })),
