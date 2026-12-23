@@ -56,7 +56,7 @@ async function shipments(from: string, to: string): Promise<CalendarEvent[]> {
     date: s.shipDate,
     kind: "ship",
     title: s.contactName,
-    detail: `${s.quantity} × ${s.productName} · arrives ${formatDay(s.arrival)}`,
+    detail: `${s.quantity} × ${s.productName} · arrives ${formatDay(s.arrival)}${s.shippedAt ? " · shipped" : ""}`,
     href: `/customers/${s.contactId}`,
   }));
 }

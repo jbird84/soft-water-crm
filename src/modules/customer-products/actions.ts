@@ -27,3 +27,11 @@ export async function cancelCustomerProductAction(id: string) {
     revalidatePath("/", "layout");
   });
 }
+
+export async function setShippedAction(customerProductId: string, arrival: string, shipped: boolean) {
+  return attempt(async () => {
+    const viewer = await authorize();
+    await customerProducts.setShipped(viewer, customerProductId, arrival, shipped);
+    revalidatePath("/", "layout");
+  });
+}

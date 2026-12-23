@@ -3,11 +3,12 @@ import Link from "next/link";
 import { addDays, addMonths, formatDay, formatMonth, todayIn } from "@/lib/dates";
 import { requireViewer } from "@/modules/auth/viewer";
 import { CALENDAR_KINDS, getCalendar, monthGrid, type CalendarEvent } from "@/modules/calendar/service";
-import { listShipments } from "@/modules/customer-products/service";
+import { listToShip } from "@/modules/customer-products/service";
 import { SHIP_DAYS_BEFORE_ARRIVAL } from "@/modules/customer-products/schedule";
 import { getSettings } from "@/modules/settings/service";
 import { buttonClass } from "@/ui/Button";
 import { Card, CardHeader, PageHeader } from "@/ui/Page";
+import { ShipButton } from "../../ShipButton";
 import { OverviewTabs } from "../OverviewTabs";
 
 export const metadata: Metadata = { title: "Calendar" };
@@ -25,7 +26,7 @@ export default async function CalendarPage({ searchParams }: PageProps<"/overvie
   const grid = monthGrid(year, monthNumber);
   const [events, shipNext] = await Promise.all([
     getCalendar(grid.from, grid.to),
-    listShipments(today, addDays(today, SHIP_DAYS_BEFORE_ARRIVAL)),
+    listToShip(today, addDays(today, SHIP_DAYS_BEFORE_ARRIVAL)),
   ]);
   const byDay = new Map<string, CalendarEvent[]>();
   for (const e of events) byDay.set(e.date, [...(byDay.get(e.date) ?? []), e]);
@@ -134,23 +135,26 @@ export default async function CalendarPage({ searchParams }: PageProps<"/overvie
         ) : (
           <ul className="divide-y divide-border">
             {shipNext.map((s) => (
-              <li key={`${s.customerProductId}-${s.arrival}`}>
-                <Link
-                  href={`/customers/${s.contactId}`}
-                  className="flex flex-wrap items-center justify-between gap-2 px-5 py-3 hover:bg-surface-muted"
-                >
-                  <div>
-                    <p className="font-medium text-ink">
-                      {s.quantity} × {s.productName} · {s.contactName}
-                    </p>
-                    <p className="text-xs text-muted">
-                      {[s.city, s.state].filter(Boolean).join(", ") || "No address yet"} · arrives {formatDay(s.arrival)}
-                    </p>
-                  </div>
-                  <span className={`text-sm font-semibold ${s.shipDate <= today ? "text-warning" : "text-body"}`}>
-                    {s.shipDate <= today ? "Ship today" : `Ship ${formatDay(s.shipDate)}`}
-                  </span>
-                </Link>
+              <li
+                key={`${s.customerProductId}-${s.arrival}`}
+                className="flex flex-col gap-2 px-5 py-3 sm:flex-row sm:items-center sm:justify-between"
+              >
+                <div>
+                  <Link href={`/customers/${s.contactId}`} className="font-medium text-ink hover:underline">
+                    {s.quantity} × {s.productName} · {s.contactName}
+                  </Link>
+                  <p className="text-xs text-muted">
+                    {[s.city, s.state].filter(Boolean).join(", ") || "No address yet"} · arrives {formatDay(s.arrival)}
+                  </p>
+                </div>
+                <div className="flex items-center gap-3">
+                  {!s.shippedAt && (
+                    <span className={`text-sm font-semibold ${s.shipDate < today ? "text-danger" : s.shipDate === today ? "text-warning" : "text-body"}`}>
+                      {s.shipDate < today ? `Overdue since ${formatDay(s.shipDate)}` : s.shipDate === today ? "Ship today" : `Ship ${formatDay(s.shipDate)}`}
+                    </span>
+                  )}
+                  <ShipButton customerProductId={s.customerProductId} arrival={s.arrival} shipped={Boolean(s.shippedAt)} />
+                </div>
               </li>
             ))}
           </ul>

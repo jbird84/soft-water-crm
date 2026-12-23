@@ -1,10 +1,11 @@
 import "server-only";
-import { formatDay } from "@/lib/dates";
+import { addDays, formatDay, todayIn } from "@/lib/dates";
 import { db, unwrap } from "@/lib/server/db";
 import { UserError } from "@/lib/result";
 import { logActivity } from "../activity/service";
 import type { Viewer } from "../auth/viewer";
 import { billingLabel, type Billing } from "../products/service";
+import { getSettings } from "../settings/service";
 import { nextArrival, shipmentsBetween } from "./schedule";
 
 /** A product a customer receives: once, or on repeat until cancelled. */
@@ -36,6 +37,7 @@ export type Shipment = {
   zip: string | null;
   productName: string;
   quantity: number;
+  shippedAt: string | null;
 };
 
 type Row = {
@@ -45,6 +47,7 @@ type Row = {
   first_arrival: string;
   note: string | null;
   cancelled_at: string | null;
+  created_at: string;
   product: { name: string; billing: Billing; interval_months: number | null; price_cents: number };
 };
 
@@ -58,6 +61,7 @@ type ActiveRow = Row & {
     state: string | null;
     zip: string | null;
   };
+  shipped: { arrival: string; shipped_at: string }[];
 };
 
 const toCustomerProduct = (r: Row): CustomerProduct => ({
@@ -96,17 +100,24 @@ export function upcomingArrival(item: CustomerProduct, today: string): string | 
 
 /** Every delivery that ships between from and to (inclusive), soonest first. */
 export async function listShipments(from: string, to: string): Promise<Shipment[]> {
-  const rows = unwrap(
-    await db()
+  const [rows, { time_zone }] = await Promise.all([
+    db()
       .from("customer_products")
-      .select(`*, ${PRODUCT}, contact:contacts(first_name, last_name, phone, address, city, state, zip)`)
+      .select(`*, ${PRODUCT}, contact:contacts(first_name, last_name, phone, address, city, state, zip), shipped:shipments(arrival, shipped_at)`)
       .is("cancelled_at", null),
-  ) as unknown as ActiveRow[];
+    getSettings(),
+  ]);
 
-  return rows
-    .flatMap((r) =>
-      shipmentsBetween({ firstArrival: r.first_arrival, intervalMonths: r.product.interval_months }, from, to).map((d) => ({
+  return (unwrap(rows) as unknown as ActiveRow[])
+    .flatMap((r) => {
+      const schedule = {
+        firstArrival: r.first_arrival,
+        intervalMonths: r.product.interval_months,
+        addedOn: todayIn(time_zone, new Date(r.created_at)),
+      };
+      return shipmentsBetween(schedule, from, to).map((d) => ({
         ...d,
+        shippedAt: r.shipped.find((s) => s.arrival === d.arrival)?.shipped_at ?? null,
         customerProductId: r.id,
         contactId: r.contact_id,
         contactName: [r.contact.first_name, r.contact.last_name].filter(Boolean).join(" ") || "No name",
@@ -117,9 +128,48 @@ export async function listShipments(from: string, to: string): Promise<Shipment[
         zip: r.contact.zip,
         productName: r.product.name,
         quantity: r.quantity,
-      })),
-    )
+      }));
+    })
     .sort((a, b) => a.shipDate.localeCompare(b.shipDate) || a.contactName.localeCompare(b.contactName));
+}
+
+/** How far back a delivery that was never marked shipped still shows as overdue. */
+const OVERDUE_LOOKBACK_DAYS = 60;
+
+/**
+ * The ship list as of today: deliveries shipping from today through `until`,
+ * plus earlier ones nobody marked shipped yet (overdue).
+ */
+export async function listToShip(today: string, until: string): Promise<Shipment[]> {
+  const all = await listShipments(addDays(today, -OVERDUE_LOOKBACK_DAYS), until);
+  return all.filter((s) => s.shipDate >= today || !s.shippedAt);
+}
+
+/** Marks one delivery shipped, or (shipped = false) takes that back. */
+export async function setShipped(viewer: Viewer, customerProductId: string, arrival: string, shipped: boolean) {
+  const { data: item } = await db()
+    .from("customer_products")
+    .select(`contact_id, quantity, ${PRODUCT}`)
+    .eq("id", customerProductId)
+    .maybeSingle();
+  if (!item) throw new UserError("That product is no longer on the customer. Reload the page.");
+  const row = item as unknown as Pick<Row, "contact_id" | "quantity" | "product">;
+
+  if (shipped) {
+    unwrap(
+      await db()
+        .from("shipments")
+        .upsert({ customer_product_id: customerProductId, arrival, shipped_by: viewer.id }, { onConflict: "customer_product_id,arrival", ignoreDuplicates: true }),
+    );
+  } else {
+    unwrap(await db().from("shipments").delete().eq("customer_product_id", customerProductId).eq("arrival", arrival));
+  }
+  await logActivity({
+    contactId: row.contact_id,
+    authorId: viewer.id,
+    kind: "product",
+    body: `${shipped ? "Shipped" : "Marked not shipped"}: ${row.quantity} × ${row.product.name} (arrives ${formatDay(arrival)})`,
+  });
 }
 
 export type NewCustomerProduct = {

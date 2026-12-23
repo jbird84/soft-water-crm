@@ -6,11 +6,12 @@ import { formatCents } from "@/lib/money";
 import { formatPhone } from "@/lib/phone";
 import { requireViewer } from "@/modules/auth/viewer";
 import { birthdays, CALENDAR_KINDS } from "@/modules/calendar/service";
-import { listShipments } from "@/modules/customer-products/service";
+import { listShipments, listToShip } from "@/modules/customer-products/service";
 import { listInstalls } from "@/modules/leads/service";
 import { getSettings } from "@/modules/settings/service";
 import { buttonClass } from "@/ui/Button";
 import { Badge, Card, CardHeader, PageHeader } from "@/ui/Page";
+import { ShipButton } from "../../ShipButton";
 import { OverviewTabs } from "../OverviewTabs";
 
 export const metadata: Metadata = { title: "Today" };
@@ -34,7 +35,8 @@ export default async function TodayPage({ searchParams }: PageProps<"/overview/t
 
   const [installs, shipments, birthdayList, upcoming] = await Promise.all([
     listInstalls(viewer, day, day),
-    listShipments(day, day),
+    // Today also carries anything earlier that was never marked shipped
+    day === today ? listToShip(today, today) : listShipments(day, day),
     birthdays(day, day),
     listInstalls(viewer, addDays(today, 1), addDays(today, HEADS_UP_DAYS)),
   ]);
@@ -132,7 +134,13 @@ export default async function TodayPage({ searchParams }: PageProps<"/overview/t
                   </Link>
                   <p className="mt-1 text-sm text-muted">{place || "No address on file. Add it on their profile."}</p>
                 </div>
-                <p className="text-sm text-muted sm:text-right">Arrives {formatDay(s.arrival)}</p>
+                <div className="flex flex-col gap-1 sm:items-end">
+                  {s.shipDate < day && !s.shippedAt && (
+                    <span className="text-sm font-semibold text-danger">Overdue since {formatDay(s.shipDate)}</span>
+                  )}
+                  <span className="text-sm text-muted">Arrives {formatDay(s.arrival)}</span>
+                  <ShipButton customerProductId={s.customerProductId} arrival={s.arrival} shipped={Boolean(s.shippedAt)} />
+                </div>
               </Row>
             );
           })}
