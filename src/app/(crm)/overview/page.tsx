@@ -7,6 +7,7 @@ import { PAYMENT_KIND_LABELS, type PaymentKind } from "@/modules/payments/servic
 import { getStats } from "@/modules/stats/service";
 import { Donut } from "@/ui/Donut";
 import { Card, CardHeader, PageHeader } from "@/ui/Page";
+import { OverviewTabs } from "./OverviewTabs";
 
 export const metadata: Metadata = { title: "Overview" };
 
@@ -40,6 +41,7 @@ export default async function OverviewPage({ searchParams }: PageProps<"/overvie
   return (
     <>
       <PageHeader title="Overview" description="How jobs and money are going." />
+      <OverviewTabs current="/overview" />
 
       <nav className="mb-6 inline-flex rounded-lg border border-border bg-surface p-1" aria-label="Time range">
         {PERIODS.map((p) => (

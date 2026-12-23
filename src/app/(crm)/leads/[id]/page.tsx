@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { formatDateTime } from "@/lib/dates";
+import { formatDateTime, formatLongDate } from "@/lib/dates";
 import { formatPhone } from "@/lib/phone";
 import { listForLead } from "@/modules/activity/service";
 import { can } from "@/modules/auth/permissions";
@@ -72,6 +72,9 @@ export default async function LeadPage({ params }: PageProps<"/leads/[id]">) {
                 )}
               </Info>
               <Info label="Location">{[lead.contact.city, lead.contact.state].filter(Boolean).join(", ") || "—"}</Info>
+              <Info label="Birthday">
+                {lead.contact.birthDate ? formatLongDate(lead.contact.birthDate) : "—"}
+              </Info>
               <Info label="Came in">
                 {formatDateTime(lead.createdAt)} · {lead.source === "website" ? "Website" : "Added by hand"}
               </Info>

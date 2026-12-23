@@ -54,6 +54,6 @@ export type LeadView = {
   closeNote: string | null;
   createdAt: string;
   money: LeadMoney;
-  contact: { name: string; phone: string; email: string | null; city: string | null; state: string | null; hasCardOnFile: boolean };
+  contact: { name: string; phone: string; email: string | null; city: string | null; state: string | null; birthDate: string | null; hasCardOnFile: boolean };
   contractor: { id: string; name: string } | null;
 };

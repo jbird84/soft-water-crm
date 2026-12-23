@@ -16,6 +16,7 @@ const KIND_LABELS: Record<ActivityKind, string> = {
   completed: "Job completed",
   payment: "Payment",
   assigned: "Contractor",
+  product: "Product",
 };
 
 /** Notes and history, newest first. Pass leadId to allow adding notes. */

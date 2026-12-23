@@ -17,6 +17,7 @@ export async function updateContactAction(_prev: unknown, form: FormData) {
       city: get("city"),
       state: get("state"),
       zip: get("zip"),
+      birthDate: get("birthDate"),
     });
     revalidatePath("/", "layout");
     return "Saved.";

@@ -1,17 +1,22 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { formatDateTime, formatDay } from "@/lib/dates";
+import { addDays, formatDateTime, formatDay, todayIn } from "@/lib/dates";
 import { formatCents } from "@/lib/money";
 import { listForContact } from "@/modules/activity/service";
 import { can } from "@/modules/auth/permissions";
 import { requireViewer } from "@/modules/auth/viewer";
 import { getContact } from "@/modules/contacts/service";
+import { listForContact as listProductsForContact, upcomingArrival } from "@/modules/customer-products/service";
+import { SHIP_DAYS_BEFORE_ARRIVAL } from "@/modules/customer-products/schedule";
 import { listLeadsForContact } from "@/modules/leads/service";
 import { listPaymentsForContact, PAYMENT_KIND_LABELS } from "@/modules/payments/service";
+import { billingLabel, listProducts } from "@/modules/products/service";
+import { getSettings } from "@/modules/settings/service";
 import { Badge, Card, CardHeader, PageHeader } from "@/ui/Page";
 import { Timeline } from "../../Timeline";
 import { ContactForm } from "./ContactForm";
+import { AddCustomerProductButton, CustomerProductList } from "./CustomerProducts";
 
 export const metadata: Metadata = { title: "Customer" };
 
@@ -28,11 +33,26 @@ export default async function CustomerPage({ params }: PageProps<"/customers/[id
   if (!contact) notFound();
 
   const showMoney = can(viewer, "money.view");
-  const [leads, activity, payments] = await Promise.all([
+  const [leads, activity, payments, customerProducts, products, settings] = await Promise.all([
     listLeadsForContact(id, viewer),
     listForContact(id),
     showMoney ? listPaymentsForContact(id) : Promise.resolve([]),
+    listProductsForContact(id),
+    listProducts(),
+    getSettings(),
   ]);
+  const today = todayIn(settings.time_zone);
+  const productItems = customerProducts.map((p) => ({
+    id: p.id,
+    productName: p.productName,
+    scheduleLabel: p.scheduleLabel,
+    quantity: p.quantity,
+    totalCents: showMoney ? p.priceCents * p.quantity : null,
+    nextArrival: upcomingArrival(p, today),
+    cancelledAt: p.cancelledAt,
+    note: p.note,
+  }));
+  const productOptions = products.filter((p) => p.active).map((p) => ({ id: p.id, name: p.name, scheduleLabel: billingLabel(p) }));
 
   return (
     <>
@@ -42,7 +62,7 @@ export default async function CustomerPage({ params }: PageProps<"/customers/[id
       <PageHeader
         title={contact.name}
         description={
-          contact.customerSince ? `Customer since ${formatDateTime(contact.customerSince)}` : "Not a customer yet (no completed job)"
+          contact.customerSince ? `Customer since ${formatDateTime(contact.customerSince)}` : "Not a customer yet (becomes one when a job is scheduled)"
         }
         actions={contact.hasCardOnFile ? <Badge color="#3f7f6c">Card on file</Badge> : undefined}
       />
@@ -73,6 +93,20 @@ export default async function CustomerPage({ params }: PageProps<"/customers/[id
                 </li>
               ))}
             </ul>
+          </Card>
+
+          <Card>
+            <CardHeader
+              title="Products"
+              actions={
+                <AddCustomerProductButton
+                  contactId={id}
+                  products={productOptions}
+                  defaultArrival={addDays(today, SHIP_DAYS_BEFORE_ARRIVAL)}
+                />
+              }
+            />
+            <CustomerProductList items={productItems} />
           </Card>
 
           {showMoney && (

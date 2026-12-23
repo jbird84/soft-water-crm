@@ -3,7 +3,7 @@ import { db, unwrap } from "@/lib/server/db";
 import { UserError } from "@/lib/result";
 
 /** The timeline on a lead and a customer: notes plus everything that happened. */
-export type ActivityKind = "note" | "created" | "stage" | "follow_up" | "reopened" | "completed" | "payment" | "assigned";
+export type ActivityKind = "note" | "created" | "stage" | "follow_up" | "reopened" | "completed" | "payment" | "assigned" | "product";
 
 export type Activity = {
   id: string;

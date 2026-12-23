@@ -63,3 +63,20 @@ check("stats", stats.completed == 1 && stats.lost == 1 && stats.money_cents == 2
 await db.query("select crm_reopen_lead($1,$2,null)", [lead2.id, await stage("unpaid")]);
 check("reopened", (await one("select status from leads where id=$1", [lead2.id])).status === "open");
 console.log((await db.query("select kind, body from activity order by created_at")).rows);
+
+const c2 = await one("insert into contacts (phone, first_name) values ('+13145559999','Sam') returning id");
+const lead3 = await one(
+  "insert into leads (contact_id, stage_id, title) values ($1,$2,'Softener') returning id",
+  [c2.id, await stage("paid")],
+);
+const since = async () => (await one("select customer_since from contacts where id=$1", [c2.id])).customer_since;
+check("not a customer while Paid", !(await since()));
+await db.query("update leads set stage_id=$2 where id=$1", [lead3.id, await stage("scheduled")]);
+check("customer once Scheduled", await since());
+
+const product = await one("insert into products (name, price_cents, billing, interval_months) values ('Salt',1000,'recurring',1) returning id");
+await db.query("insert into customer_products (contact_id, product_id, quantity, first_arrival) values ($1,$2,3,'2027-01-31')", [c2.id, product.id]);
+await db.query("insert into activity (contact_id, kind, body) values ($1,'product','Added Salt')", [c2.id]);
+threw = false;
+try { await db.query("delete from products where id=$1", [product.id]); } catch (e) { threw = e.code === "23503" || String(e.message).includes("foreign key"); }
+check("product in use can't be deleted", threw);

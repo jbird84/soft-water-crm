@@ -22,6 +22,9 @@ export function ContactForm({ contact }: { contact: Contact }) {
       <Field label="Email">
         <Input name="email" type="email" defaultValue={contact.email ?? ""} />
       </Field>
+      <Field label="Birthday" hint="Shows on the calendar once they're a customer">
+        <Input name="birthDate" type="date" defaultValue={contact.birthDate ?? ""} />
+      </Field>
       <Field label="Street address">
         <Input name="address" defaultValue={contact.address ?? ""} />
       </Field>

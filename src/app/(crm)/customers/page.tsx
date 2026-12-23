@@ -19,14 +19,14 @@ export default async function CustomersPage({ searchParams }: PageProps<"/custom
     <>
       <PageHeader
         title="Customers"
-        description="Everyone with a completed job. One profile per phone number, so repeat jobs stay together."
+        description="Everyone with a scheduled or completed job. One profile per phone number, so repeat jobs stay together."
       />
       <div className="mb-4">
         <SearchBox placeholder="Search name, phone, email or city" />
       </div>
       {customers.length === 0 ? (
         <EmptyState title={search ? "No matches" : "No customers yet"}>
-          {!search && "Customers show up here when their job is completed from the Installed column."}
+          {!search && "Customers show up here once their job reaches Scheduled."}
         </EmptyState>
       ) : (
         <Card>

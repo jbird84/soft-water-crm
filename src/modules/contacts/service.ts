@@ -5,7 +5,7 @@ import { UserError } from "@/lib/result";
 
 /**
  * Contacts are people, one per phone number. A contact appears on the
- * Customers tab once they have a completed job (customerSince).
+ * Customers tab once a job of theirs is scheduled (customerSince).
  */
 export type Contact = {
   id: string;
@@ -122,6 +122,11 @@ export async function updateContact(id: string, changes: Partial<ContactInput>) 
     patch.first_name = firstName ?? "";
     patch.last_name = rest.join(" ");
   }
+  if (changes.birthDate !== undefined) {
+    const date = changes.birthDate?.trim() || null;
+    if (date && !/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new UserError("Enter the birthday as a date.");
+    patch.birth_date = date;
+  }
   const optional = { email: changes.email, address: changes.address, city: changes.city, state: changes.state, zip: changes.zip };
   for (const [column, value] of Object.entries(optional)) {
     if (value !== undefined) patch[column] = value?.trim() || null;
@@ -138,7 +143,7 @@ export async function saveStripeCard(id: string, customerId: string, paymentMeth
   unwrap(await db().from("contacts").update(patch).eq("id", id));
 }
 
-/** Customers tab: contacts with at least one completed job, newest first. */
+/** Customers tab: contacts with a scheduled or completed job, newest first. */
 export async function listCustomers(search: string): Promise<Contact[]> {
   let query = db().from("contacts").select("*").not("customer_since", "is", null);
   const term = search.trim().replace(/[%,()]/g, "");

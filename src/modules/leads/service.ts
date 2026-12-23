@@ -74,6 +74,7 @@ function toView(r: JoinedRow, viewer: Viewer): LeadView {
       email: contact.email,
       city: contact.city,
       state: contact.state,
+      birthDate: contact.birthDate,
       hasCardOnFile: contact.hasCardOnFile,
     },
     contractor: r.contractor,
