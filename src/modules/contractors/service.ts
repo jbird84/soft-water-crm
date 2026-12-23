@@ -61,7 +61,7 @@ const toContractor = (r: Row): Contractor => ({
 });
 
 async function listRows({ activeOnly = false } = {}): Promise<Row[]> {
-  let query = db().from("contractors").select("*, leads(count)").eq("leads.status", "open");
+  let query = db().from("contractors").select("*, leads!leads_contractor_id_fkey(count)").eq("leads.status", "open");
   if (activeOnly) query = query.eq("active", true);
   return unwrap(await query.order("name")) as unknown as Row[];
 }

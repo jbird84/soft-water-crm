@@ -31,7 +31,7 @@ async function installs(from: string, to: string): Promise<CalendarEvent[]> {
   const rows = unwrap(
     await db()
       .from("leads")
-      .select("id, title, install_date, install_time, status, contact:contacts(first_name, last_name), contractor:contractors(name)")
+      .select("id, title, install_date, install_time, status, contact:contacts(first_name, last_name), contractor:contractors!leads_contractor_id_fkey(name)")
       .neq("status", "follow_up")
       .gte("install_date", from)
       .lte("install_date", to),

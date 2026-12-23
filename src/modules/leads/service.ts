@@ -39,7 +39,7 @@ type LeadRow = {
 
 type JoinedRow = LeadRow & { contact: ContactRow; contractor: { id: string; name: string } | null };
 
-const SELECT_JOINED = "*, contact:contacts(*), contractor:contractors(id, name)";
+const SELECT_JOINED = "*, contact:contacts(*), contractor:contractors!leads_contractor_id_fkey(id, name)";
 
 export function toRecord(r: LeadRow): LeadRecord {
   return {
