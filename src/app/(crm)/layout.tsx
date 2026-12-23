@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { signOut } from "@/modules/auth/actions";
 import { ROLE_LABELS } from "@/modules/auth/permissions";
 import { requireViewer } from "@/modules/auth/viewer";
+import { Avatar } from "@/ui/Avatar";
 import { NavLinks, NavList } from "./NavLinks";
 
 export default function CrmLayout({ children }: LayoutProps<"/">) {
@@ -34,8 +35,13 @@ async function SignedInAs() {
   const viewer = await requireViewer();
   return (
     <div className="border-t border-sidebar-hover px-5 py-4">
-      <p className="truncate text-sm font-medium text-white">{viewer.name}</p>
-      <p className="text-xs text-sidebar-text">{ROLE_LABELS[viewer.role]}</p>
+      <div className="flex items-center gap-3">
+        <Avatar path={viewer.imagePath} name={viewer.name} />
+        <div className="min-w-0">
+          <p className="truncate text-sm font-medium text-white">{viewer.name}</p>
+          <p className="text-xs text-sidebar-text">{ROLE_LABELS[viewer.role]}</p>
+        </div>
+      </div>
       <form action={signOut}>
         <button type="submit" className="mt-2 text-xs text-sidebar-text underline hover:text-white">
           Sign out

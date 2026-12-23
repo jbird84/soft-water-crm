@@ -6,7 +6,7 @@ import { formatPhone } from "@/lib/phone";
 import { listForLead } from "@/modules/activity/service";
 import { can } from "@/modules/auth/permissions";
 import { requireViewer } from "@/modules/auth/viewer";
-import { listContractors } from "@/modules/contractors/service";
+import { contractorsForJob } from "@/modules/contractors/service";
 import { getLead } from "@/modules/leads/service";
 import { listStages } from "@/modules/pipeline/service";
 import { Badge, Card, CardHeader, PageHeader } from "@/ui/Page";
@@ -25,9 +25,9 @@ export default async function LeadPage({ params }: PageProps<"/leads/[id]">) {
   const lead = await getLead(id, viewer);
   if (!lead) notFound();
 
-  const [stages, contractors, activity] = await Promise.all([
+  const [stages, coverage, activity] = await Promise.all([
     listStages(),
-    listContractors({ activeOnly: true }),
+    contractorsForJob({ zip: lead.contact.zip, wellWater: lead.wellWater }),
     listForLead(id),
   ]);
   const stage = stages.find((s) => s.id === lead.stageId);
@@ -92,7 +92,12 @@ export default async function LeadPage({ params }: PageProps<"/leads/[id]">) {
           <Card>
             <CardHeader title="Job" />
             <div className="p-5">
-              <LeadDetailsForm lead={lead} contractors={contractors} canEditPrice={can(viewer, "money.view")} />
+              <LeadDetailsForm
+                lead={lead}
+                contractors={coverage.matches.map((m) => ({ id: m.contractor.id, name: m.contractor.name, miles: m.miles }))}
+                areaKnown={coverage.areaKnown}
+                canEditPrice={can(viewer, "money.view")}
+              />
             </div>
           </Card>
 

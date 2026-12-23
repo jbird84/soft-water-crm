@@ -6,6 +6,7 @@ import { addContractorAction, deleteContractorAction, updateContractorAction } f
 import type { Contractor } from "@/modules/contractors/service";
 import { Button } from "@/ui/Button";
 import { Field, FormError, Input } from "@/ui/Field";
+import { ImageInput } from "@/ui/ImageInput";
 import { Modal } from "@/ui/Modal";
 
 /** "Add contractor" when no contractor is given, otherwise "Edit". */
@@ -27,6 +28,7 @@ export function ContractorButton({ contractor }: { contractor?: Contractor }) {
       <Modal open={open} onClose={() => setOpen(false)} title={contractor ? `Edit ${contractor.name}` : "Add a contractor"}>
         <form action={action} className="space-y-4">
           {contractor && <input type="hidden" name="id" value={contractor.id} />}
+          <ImageInput path={contractor?.imagePath} name={contractor?.name ?? "Contractor"} kind="person" />
           <Field label="Name">
             <Input name="name" defaultValue={contractor?.name} required />
           </Field>
@@ -36,6 +38,18 @@ export function ContractorButton({ contractor }: { contractor?: Contractor }) {
           <Field label="Email">
             <Input name="email" type="email" defaultValue={contractor?.email ?? ""} />
           </Field>
+          <div className="grid grid-cols-2 gap-4">
+            <Field label="Home ZIP" hint={contractor?.city ? `${contractor.city}, ${contractor.state}` : "Sets their city"}>
+              <Input name="zip" inputMode="numeric" maxLength={5} pattern="\d{5}" defaultValue={contractor?.zip ?? ""} required />
+            </Field>
+            <Field label="Travels up to" hint="Miles from their ZIP">
+              <Input name="radiusMiles" type="number" min={1} max={500} defaultValue={contractor?.radiusMiles ?? 50} required />
+            </Field>
+          </div>
+          <label className="flex items-center gap-2 text-sm text-ink">
+            <input type="checkbox" name="wellInstalls" defaultChecked={contractor?.wellInstalls} className="size-4 accent-brand-strong" />
+            Does well water softener installs
+          </label>
           {contractor && (
             <label className="flex items-center gap-2 text-sm text-ink">
               <input type="checkbox" name="active" defaultChecked={contractor.active} className="size-4 accent-brand-strong" />

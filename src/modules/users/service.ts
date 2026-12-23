@@ -10,10 +10,11 @@ export type CrmUser = {
   email: string;
   role: Role;
   active: boolean;
+  imagePath: string | null;
   createdAt: string;
 };
 
-type Row = { id: string; name: string; email: string; role: Role; active: boolean; created_at: string };
+type Row = { id: string; name: string; email: string; role: Role; active: boolean; image_path: string | null; created_at: string };
 
 const toUser = (r: Row): CrmUser => ({
   id: r.id,
@@ -21,6 +22,7 @@ const toUser = (r: Row): CrmUser => ({
   email: r.email,
   role: r.role,
   active: r.active,
+  imagePath: r.image_path,
   createdAt: r.created_at,
 });
 
@@ -29,7 +31,7 @@ export async function listUsers(): Promise<CrmUser[]> {
   return (rows as Row[]).map(toUser);
 }
 
-export async function createUser(input: { name: string; email: string; role: Role; password: string }) {
+export async function createUser(input: { name: string; email: string; role: Role; password: string; image?: string | null }) {
   const name = input.name.trim();
   const email = input.email.trim().toLowerCase();
   if (!name || !email.includes("@")) throw new UserError("Enter a name and email.");
@@ -40,7 +42,7 @@ export async function createUser(input: { name: string; email: string; role: Rol
     throw new UserError(error?.message.includes("already") ? "That email already has an account." : "Couldn't create the account.");
   }
 
-  const insert = await db().from("crm_users").insert({ id: data.user.id, name, email, role: input.role });
+  const insert = await db().from("crm_users").insert({ id: data.user.id, name, email, role: input.role, image_path: input.image ?? null });
   if (insert.error) {
     await db().auth.admin.deleteUser(data.user.id);
     throw new Error(insert.error.message);
@@ -72,16 +74,29 @@ export async function updateUser(viewer: Viewer, id: string, changes: { name?: s
   unwrap(await db().from("crm_users").update(patch).eq("id", id));
 }
 
+export async function getUserImage(id: string): Promise<string | null> {
+  const { data } = await db().from("crm_users").select("image_path").eq("id", id).maybeSingle();
+  return data?.image_path ?? null;
+}
+
+/** null removes the photo. */
+export async function setUserImage(id: string, image: string | null) {
+  unwrap(await db().from("crm_users").update({ image_path: image }).eq("id", id));
+}
+
 export async function setPassword(id: string, password: string) {
   if (password.length < 10) throw new UserError("Use a password of at least 10 characters.");
   const { error } = await db().auth.admin.updateUserById(id, { password });
   if (error) throw new Error(error.message);
 }
 
-export async function deleteUser(viewer: Viewer, id: string) {
+/** Returns the deleted user's photo path, to clean up. */
+export async function deleteUser(viewer: Viewer, id: string): Promise<string | null> {
   if (id === viewer.id) throw new UserError("You can't delete your own account.");
   await assertKeepsAnAdmin(id);
+  const image = await getUserImage(id);
   // Deleting the login removes the crm_users row too (on delete cascade).
   const { error } = await db().auth.admin.deleteUser(id);
   if (error) throw new Error(error.message);
+  return image;
 }

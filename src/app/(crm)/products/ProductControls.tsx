@@ -5,6 +5,7 @@ import { addProductAction, deleteProductAction, updateProductAction } from "@/mo
 import type { Billing, Product } from "@/modules/products/service";
 import { Button } from "@/ui/Button";
 import { Field, FormError, Input, Select, Textarea } from "@/ui/Field";
+import { ImageInput } from "@/ui/ImageInput";
 import { Modal } from "@/ui/Modal";
 
 /** "Add product" when no product is given, otherwise "Edit". */
@@ -36,6 +37,7 @@ export function ProductButton({
       <Modal open={open} onClose={() => setOpen(false)} title={product ? `Edit ${product.name}` : "Add a product"}>
         <form action={action} className="space-y-4">
           {product && <input type="hidden" name="id" value={product.id} />}
+          <ImageInput path={product?.imagePath} name={product?.name ?? "Product"} kind="product" />
           <Field label="Name">
             <Input name="name" defaultValue={product?.name} placeholder="Salt (40 lb bag)" required />
           </Field>

@@ -75,7 +75,10 @@ export async function createLeadAction(_prev: unknown, form: FormData) {
   });
 }
 
-export async function updateLeadAction(leadId: string, changes: { title?: string; installDate?: string | null; price?: string }) {
+export async function updateLeadAction(
+  leadId: string,
+  changes: { title?: string; installDate?: string | null; wellWater?: boolean; price?: string },
+) {
   return attempt(async () => {
     const viewer = await authorize();
     let totalCents: number | undefined;
@@ -85,7 +88,12 @@ export async function updateLeadAction(leadId: string, changes: { title?: string
       if (parsed === null) throw new UserError("Enter the price like 2888 or 2,888.00.");
       totalCents = parsed;
     }
-    await leads.updateLead(leadId, { title: changes.title, installDate: changes.installDate, totalCents });
+    await leads.updateLead(leadId, {
+      title: changes.title,
+      installDate: changes.installDate,
+      wellWater: changes.wellWater === undefined ? undefined : Boolean(changes.wellWater),
+      totalCents,
+    });
     refreshAll();
   });
 }

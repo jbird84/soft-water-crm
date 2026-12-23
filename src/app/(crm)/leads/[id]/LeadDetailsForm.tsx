@@ -1,32 +1,41 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import type { Contractor } from "@/modules/contractors/service";
 import { assignContractorAction, updateLeadAction } from "@/modules/leads/actions";
 import type { LeadView } from "@/modules/leads/types";
 import { Button } from "@/ui/Button";
 import { Field, FormError, Input, Select } from "@/ui/Field";
 
+/** A contractor who can take this job; miles is null when the job's area is unknown. */
+export type ContractorOption = { id: string; name: string; miles: number | null };
+
 export function LeadDetailsForm({
   lead,
   contractors,
+  areaKnown,
   canEditPrice,
 }: {
   lead: LeadView;
-  contractors: Contractor[];
+  contractors: ContractorOption[];
+  areaKnown: boolean;
   canEditPrice: boolean;
 }) {
   const [title, setTitle] = useState(lead.title);
   const [installDate, setInstallDate] = useState(lead.installDate ?? "");
+  const [wellWater, setWellWater] = useState(lead.wellWater);
   const [price, setPrice] = useState(lead.money.full ? (lead.money.totalCents / 100).toFixed(2) : "");
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const [pending, startTransition] = useTransition();
 
-  // The assigned contractor may have been turned off; keep them in the list.
-  const options = lead.contractor && !contractors.some((c) => c.id === lead.contractor?.id)
-    ? [...contractors, { ...lead.contractor, phone: null, email: null, active: false, appAccess: false, openJobs: 0 }]
-    : contractors;
+  // The assigned contractor may no longer cover the job (or was turned off); keep them listed.
+  const assignedElsewhere = lead.contractor && !contractors.some((c) => c.id === lead.contractor?.id);
+  const wellNote = lead.wellWater ? " who do well installs" : "";
+  const hint = !areaKnown
+    ? `Add the customer's ZIP on their profile to only see contractors who cover their area.`
+    : contractors.length === 0
+      ? `No contractors${wellNote} travel to ${lead.contact.zip}.`
+      : `Only contractors${wellNote} who travel to ${lead.contact.zip}, closest first.`;
 
   return (
     <form
@@ -37,6 +46,7 @@ export function LeadDetailsForm({
           const result = await updateLeadAction(lead.id, {
             title,
             installDate: installDate || null,
+            wellWater,
             price: canEditPrice ? price : undefined,
           });
           setError(result.ok ? null : result.error);
@@ -57,7 +67,7 @@ export function LeadDetailsForm({
           <Input value={price} onChange={(e) => setPrice(e.target.value)} inputMode="decimal" />
         </Field>
       )}
-      <Field label="Contractor">
+      <Field label="Contractor" hint={hint}>
         <Select
           value={lead.contractor?.id ?? ""}
           disabled={pending}
@@ -69,13 +79,23 @@ export function LeadDetailsForm({
           }
         >
           <option value="">Not assigned</option>
-          {options.map((c) => (
+          {contractors.map((c) => (
             <option key={c.id} value={c.id}>
-              {c.name}
+              {c.miles === null ? c.name : `${c.name} · ${c.miles} mi`}
             </option>
           ))}
+          {assignedElsewhere && lead.contractor && <option value={lead.contractor.id}>{lead.contractor.name} (doesn&apos;t cover this job)</option>}
         </Select>
       </Field>
+      <label className="flex items-center gap-2 self-end pb-2 text-sm text-ink sm:col-span-2">
+        <input
+          type="checkbox"
+          checked={wellWater}
+          onChange={(e) => setWellWater(e.target.checked)}
+          className="size-4 accent-brand-strong"
+        />
+        Well water (needs a contractor who does well installs). Save to update the list.
+      </label>
       <div className="flex items-center gap-3 sm:col-span-2">
         <Button type="submit" disabled={pending}>
           Save

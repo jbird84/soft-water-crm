@@ -3,6 +3,7 @@ import { formatCents } from "@/lib/money";
 import { can } from "@/modules/auth/permissions";
 import { requireViewer } from "@/modules/auth/viewer";
 import { billingLabel, listProducts } from "@/modules/products/service";
+import { ProductThumb } from "@/ui/Avatar";
 import { Badge, Card, EmptyState, PageHeader } from "@/ui/Page";
 import { ProductButton } from "./ProductControls";
 
@@ -27,9 +28,12 @@ export default async function ProductsPage() {
           <ul className="divide-y divide-border">
             {products.map((p) => (
               <li key={p.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
-                <div className="min-w-0">
-                  <p className="font-medium text-ink">{p.name}</p>
-                  {p.description && <p className="text-sm text-muted">{p.description}</p>}
+                <div className="flex min-w-0 items-center gap-3">
+                  <ProductThumb path={p.imagePath} name={p.name} size="lg" />
+                  <div className="min-w-0">
+                    <p className="font-medium text-ink">{p.name}</p>
+                    {p.description && <p className="text-sm text-muted">{p.description}</p>}
+                  </div>
                 </div>
                 <div className="flex items-center gap-2">
                   <span className="font-semibold text-ink">{formatCents(p.priceCents)}</span>

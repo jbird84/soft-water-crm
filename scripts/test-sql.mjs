@@ -9,6 +9,8 @@ await db.exec(`
   create role anon; create role authenticated; create role service_role;
   create schema auth;
   create table auth.users (id uuid primary key default gen_random_uuid(), email text);
+  create schema storage;
+  create table storage.buckets (id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);
 `);
 const dir = new URL("../supabase/migrations/", import.meta.url);
 for (const file of readdirSync(dir).sort()) {

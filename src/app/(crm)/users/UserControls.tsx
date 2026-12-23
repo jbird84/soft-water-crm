@@ -6,11 +6,13 @@ import {
   createUserAction,
   deleteUserAction,
   resetPasswordAction,
+  setUserPhotoAction,
   updateUserAction,
 } from "@/modules/users/actions";
 import type { CrmUser } from "@/modules/users/service";
 import { Button } from "@/ui/Button";
 import { Field, FormError, Input, Select } from "@/ui/Field";
+import { ImageInput } from "@/ui/ImageInput";
 import { Modal } from "@/ui/Modal";
 
 export function AddUserButton() {
@@ -26,6 +28,7 @@ export function AddUserButton() {
       <Button onClick={() => setOpen(true)}>Add user</Button>
       <Modal open={open} onClose={() => setOpen(false)} title="Add a user">
         <form action={action} className="space-y-4">
+          <ImageInput name="New user" kind="person" />
           <Field label="Name">
             <Input name="name" required />
           </Field>
@@ -142,5 +145,38 @@ function ResetPasswordModal({ user, open, onClose }: { user: CrmUser; open: bool
         </div>
       </form>
     </Modal>
+  );
+}
+
+/** Change a user's photo: anyone their own, admins anyone's. */
+export function UserPhotoButton({ user }: { user: Pick<CrmUser, "id" | "name" | "imagePath"> }) {
+  const [open, setOpen] = useState(false);
+  const [state, action, pending] = useActionState(async (prev: unknown, form: FormData) => {
+    const result = await setUserPhotoAction(prev, form);
+    if (result.ok) setOpen(false);
+    return result;
+  }, null);
+
+  return (
+    <>
+      <Button size="sm" variant="secondary" onClick={() => setOpen(true)}>
+        Photo
+      </Button>
+      <Modal open={open} onClose={() => setOpen(false)} title={`Photo for ${user.name}`}>
+        <form action={action} className="space-y-4">
+          <input type="hidden" name="id" value={user.id} />
+          <ImageInput path={user.imagePath} name={user.name} kind="person" />
+          <FormError message={state && !state.ok ? state.error : null} />
+          <div className="flex justify-end gap-2">
+            <Button variant="secondary" onClick={() => setOpen(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" disabled={pending}>
+              Save
+            </Button>
+          </div>
+        </form>
+      </Modal>
+    </>
   );
 }

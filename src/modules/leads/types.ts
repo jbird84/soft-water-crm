@@ -17,6 +17,7 @@ export type LeadRecord = {
   payMode: "deposit" | "full" | null;
   promoCode: string | null;
   installDate: string | null;
+  wellWater: boolean;
   contractorId: string | null;
   source: "website" | "manual";
   closedAt: string | null;
@@ -48,6 +49,7 @@ export type LeadView = {
   stageId: string;
   title: string;
   installDate: string | null;
+  wellWater: boolean;
   promoCode: string | null;
   source: "website" | "manual";
   closedAt: string | null;

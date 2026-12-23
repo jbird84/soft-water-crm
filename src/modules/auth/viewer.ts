@@ -12,6 +12,7 @@ export type Viewer = {
   name: string;
   email: string;
   role: Role;
+  imagePath: string | null;
 };
 
 /**
@@ -26,12 +27,12 @@ export const getViewer = cache(async (): Promise<Viewer | null> => {
 
   const { data: row } = await db()
     .from("crm_users")
-    .select("id, name, email, role, active")
+    .select("id, name, email, role, active, image_path")
     .eq("id", userId)
     .maybeSingle();
   if (!row?.active) return null;
 
-  return { id: row.id, name: row.name, email: row.email, role: row.role };
+  return { id: row.id, name: row.name, email: row.email, role: row.role, imagePath: row.image_path };
 });
 
 /** For pages: the viewer, or off to the sign-in page. */

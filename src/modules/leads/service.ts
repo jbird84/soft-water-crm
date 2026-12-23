@@ -3,6 +3,7 @@ import { db, unwrap } from "@/lib/server/db";
 import { UserError } from "@/lib/result";
 import { logActivity } from "../activity/service";
 import type { Viewer } from "../auth/viewer";
+import { contractorsForJob, type JobNeeds } from "../contractors/service";
 import { toContact, upsertContact, type ContactInput, type ContactRow } from "../contacts/service";
 import { listStages, stageBySystemKey, type Stage } from "../pipeline/service";
 import { leadMoney, type LeadRecord, type LeadStatus, type LeadView } from "./types";
@@ -20,6 +21,7 @@ type LeadRow = {
   pay_mode: "deposit" | "full" | null;
   promo_code: string | null;
   install_date: string | null;
+  well_water: boolean;
   contractor_id: string | null;
   source: "website" | "manual";
   closed_at: string | null;
@@ -45,6 +47,7 @@ export function toRecord(r: LeadRow): LeadRecord {
     payMode: r.pay_mode,
     promoCode: r.promo_code,
     installDate: r.install_date,
+    wellWater: r.well_water,
     contractorId: r.contractor_id,
     source: r.source,
     closedAt: r.closed_at,
@@ -62,6 +65,7 @@ function toView(r: JoinedRow, viewer: Viewer): LeadView {
     stageId: r.stage_id,
     title: r.title,
     installDate: r.install_date,
+    wellWater: r.well_water,
     promoCode: r.promo_code,
     source: r.source,
     closedAt: r.closed_at,
@@ -241,6 +245,7 @@ export async function reopenLead(viewer: Viewer, leadId: string, stageId: string
 export type LeadChanges = {
   title?: string;
   installDate?: string | null;
+  wellWater?: boolean;
   totalCents?: number;
 };
 
@@ -251,6 +256,7 @@ export async function updateLead(leadId: string, changes: LeadChanges) {
     patch.title = changes.title.trim();
   }
   if (changes.installDate !== undefined) patch.install_date = changes.installDate || null;
+  if (changes.wellWater !== undefined) patch.well_water = changes.wellWater;
   if (changes.totalCents !== undefined) {
     if (!Number.isInteger(changes.totalCents) || changes.totalCents < 0) throw new UserError("Enter a valid price.");
     patch.total_cents = changes.totalCents;
@@ -261,6 +267,12 @@ export async function updateLead(leadId: string, changes: LeadChanges) {
 export async function assignContractor(viewer: Viewer, leadId: string, contractorId: string | null) {
   const lead = await getLeadRecord(leadId);
   if (!lead) throw new UserError("That lead no longer exists.");
+  if (contractorId && contractorId !== lead.contractorId) {
+    const { matches } = await contractorsForJob(await jobNeeds(lead));
+    if (!matches.some((m) => m.contractor.id === contractorId)) {
+      throw new UserError("That contractor doesn't cover this job's area, or doesn't do well installs.");
+    }
+  }
   unwrap(await db().from("leads").update({ contractor_id: contractorId }).eq("id", leadId));
 
   let body = "Unassigned the contractor";
@@ -269,6 +281,12 @@ export async function assignContractor(viewer: Viewer, leadId: string, contracto
     body = `Assigned to ${data?.name ?? "a contractor"}`;
   }
   await logActivity({ contactId: lead.contactId, leadId, authorId: viewer.id, kind: "assigned", body });
+}
+
+/** Where the job is and whether it's on well water: what decides who can take it. */
+export async function jobNeeds(lead: Pick<LeadRecord, "contactId" | "wellWater">): Promise<JobNeeds> {
+  const { data } = await db().from("contacts").select("zip").eq("id", lead.contactId).maybeSingle();
+  return { zip: data?.zip ?? null, wellWater: lead.wellWater };
 }
 
 export async function deleteLead(leadId: string) {

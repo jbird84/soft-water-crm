@@ -11,6 +11,7 @@ export type Product = {
   priceCents: number;
   billing: Billing;
   intervalMonths: number | null;
+  imagePath: string | null;
   active: boolean;
 };
 
@@ -21,6 +22,7 @@ type Row = {
   price_cents: number;
   billing: Billing;
   interval_months: number | null;
+  image_path: string | null;
   active: boolean;
 };
 
@@ -31,6 +33,7 @@ const toProduct = (r: Row): Product => ({
   priceCents: r.price_cents,
   billing: r.billing,
   intervalMonths: r.interval_months,
+  imagePath: r.image_path,
   active: r.active,
 });
 
@@ -63,22 +66,36 @@ function clean(input: ProductInput) {
   };
 }
 
-export async function addProduct(input: ProductInput) {
-  unwrap(await db().from("products").insert(clean(input)));
+export async function getProductImage(id: string): Promise<string | null> {
+  const { data } = await db().from("products").select("image_path").eq("id", id).maybeSingle();
+  return data?.image_path ?? null;
+}
+
+/** image: the new photo's path, null to remove it, undefined to leave it. */
+export async function addProduct(input: ProductInput, image?: string | null) {
+  unwrap(await db().from("products").insert({ ...clean(input), image_path: image ?? null }));
 }
 
 /** keepPrice: the caller may not change prices, so the stored price stays. */
-export async function updateProduct(id: string, input: ProductInput & { active: boolean }, { keepPrice = false } = {}) {
+export async function updateProduct(
+  id: string,
+  input: ProductInput & { active: boolean },
+  { keepPrice = false, image }: { keepPrice?: boolean; image?: string | null } = {},
+) {
   const patch: Partial<Row> = { ...clean(input), active: input.active };
   if (keepPrice) delete patch.price_cents;
+  if (image !== undefined) patch.image_path = image;
   unwrap(await db().from("products").update(patch).eq("id", id));
 }
 
-export async function deleteProduct(id: string) {
+/** Returns the deleted product's photo path, to clean up. */
+export async function deleteProduct(id: string): Promise<string | null> {
+  const image = await getProductImage(id);
   const { error } = await db().from("products").delete().eq("id", id);
   // Once customers are signed up for it, it can only be turned off.
   if (error?.code === "23503") throw new UserError("Customers use this product. Turn it off instead.");
   if (error) throw new Error(error.message);
+  return image;
 }
 
 export function billingLabel(p: Pick<Product, "billing" | "intervalMonths">) {
