@@ -1,0 +1,270 @@
+import "server-only";
+import { todayIn } from "@/lib/dates";
+import type { JobType } from "@/lib/jobs";
+import { db, unwrap } from "@/lib/server/db";
+import { UserError } from "@/lib/result";
+import { logActivity } from "../activity/service";
+import { getSettings } from "../settings/service";
+import type { CrewMember } from "./auth";
+
+/**
+ * Everything the contractor app reads and writes. A contractor only ever
+ * sees their own jobs, and never anything about money.
+ *
+ * Writes come from the phone's outbox, maybe long after they happened (no
+ * signal in a basement), so each one carries when it happened and an id
+ * from the phone, and sending it twice saves it once.
+ */
+
+/** Finished jobs stay on the Jobs list this many days. */
+const DONE_DAYS = 3;
+
+export type CrewJob = {
+  id: string;
+  customerName: string;
+  phone: string;
+  address: string | null;
+  city: string | null;
+  state: string | null;
+  zip: string | null;
+  installDate: string;
+  installTime: string | null;
+  jobType: JobType | null;
+  title: string;
+  wellWater: boolean;
+  arrivedAt: string | null;
+  endedAt: string | null;
+  photos: { start: number; end: number };
+  notes: { id: string; body: string; writtenAt: string }[];
+};
+
+type JobRow = {
+  id: string;
+  title: string;
+  job_type: JobType | null;
+  install_date: string;
+  install_time: string | null;
+  well_water: boolean;
+  arrived_at: string | null;
+  ended_at: string | null;
+  contact: { first_name: string; last_name: string; phone: string; address: string | null; city: string | null; state: string | null; zip: string | null };
+  job_photos: { kind: "start" | "end"; contractor_id: string | null }[];
+  contractor_notes: { id: string; body: string; written_at: string; contractor_id: string | null }[];
+};
+
+const JOB_SELECT =
+  "id, title, job_type, install_date, install_time, well_water, arrived_at, ended_at, " +
+  "contact:contacts(first_name, last_name, phone, address, city, state, zip), " +
+  "job_photos(kind, contractor_id), contractor_notes(id, body, written_at, contractor_id)";
+
+function toJob(r: JobRow, me: string): CrewJob {
+  const mine = <T extends { contractor_id: string | null }>(list: T[]) => list.filter((x) => x.contractor_id === me);
+  const photos = mine(r.job_photos);
+  return {
+    id: r.id,
+    customerName: [r.contact.first_name, r.contact.last_name].filter(Boolean).join(" ") || "Customer",
+    phone: r.contact.phone,
+    address: r.contact.address,
+    city: r.contact.city,
+    state: r.contact.state,
+    zip: r.contact.zip,
+    installDate: r.install_date,
+    installTime: r.install_time,
+    jobType: r.job_type,
+    title: r.title,
+    wellWater: r.well_water,
+    arrivedAt: r.arrived_at,
+    endedAt: r.ended_at,
+    photos: { start: photos.filter((p) => p.kind === "start").length, end: photos.filter((p) => p.kind === "end").length },
+    notes: mine(r.contractor_notes)
+      .map((n) => ({ id: n.id, body: n.body, writtenAt: n.written_at }))
+      .sort((a, b) => a.writtenAt.localeCompare(b.writtenAt)),
+  };
+}
+
+export type CrewData = {
+  me: { name: string; imagePath: string | null };
+  today: string;
+  timeZone: string;
+  jobs: CrewJob[];
+  /** Every job they've finished, for My Stats: date and type only. */
+  finished: { date: string; type: JobType | null }[];
+};
+
+export async function getCrewData(me: CrewMember): Promise<CrewData> {
+  const { time_zone } = await getSettings();
+  const since = new Date(Date.now() - DONE_DAYS * 86_400_000).toISOString();
+  const [open, done, finished] = await Promise.all([
+    db()
+      .from("leads")
+      .select(JOB_SELECT)
+      .eq("contractor_id", me.id)
+      .eq("status", "open")
+      .is("ended_at", null)
+      .not("install_date", "is", null),
+    db().from("leads").select(JOB_SELECT).eq("ended_by", me.id).gte("ended_at", since),
+    db().from("leads").select("ended_at, job_type").eq("ended_by", me.id).order("ended_at"),
+  ]);
+  const jobs = [...(unwrap(open) as unknown as JobRow[]), ...(unwrap(done) as unknown as JobRow[])]
+    .map((r) => toJob(r, me.id))
+    .sort((a, b) => a.installDate.localeCompare(b.installDate) || (a.installTime ?? "").localeCompare(b.installTime ?? ""));
+
+  return {
+    me: { name: me.name, imagePath: me.imagePath },
+    today: todayIn(time_zone),
+    timeZone: time_zone,
+    jobs,
+    finished: (unwrap(finished) as { ended_at: string; job_type: JobType | null }[]).map((r) => ({
+      date: todayIn(time_zone, new Date(r.ended_at)),
+      type: r.job_type,
+    })),
+  };
+}
+
+// ─── Writes from the app ────────────────────────────────────────────────────
+
+/** Thrown when the office changed the job (unassigned, moved, finished). Retrying won't help. */
+export class JobChangedError extends UserError {
+  constructor() {
+    super("This job was changed by the office. Call the office if you have questions.");
+  }
+}
+
+type OwnJob = { id: string; contact_id: string; ended_at: string | null };
+
+/** The job, if it's assigned to them and still on the board. */
+async function ownJob(me: CrewMember, leadId: string): Promise<OwnJob> {
+  const { data } = await db()
+    .from("leads")
+    .select("id, contact_id, ended_at")
+    .eq("id", leadId)
+    .eq("contractor_id", me.id)
+    .eq("status", "open")
+    .maybeSingle();
+  if (!data) throw new JobChangedError();
+  return data as OwnJob;
+}
+
+/** A time from the phone, kept within reason (not in the future, not ancient). */
+function happenedAt(at: string): string {
+  const t = Date.parse(at);
+  const now = Date.now();
+  if (Number.isNaN(t) || t > now || t < now - 30 * 86_400_000) return new Date(now).toISOString();
+  return new Date(t).toISOString();
+}
+
+export async function markArrived(me: CrewMember, leadId: string, at: string) {
+  const job = await ownJob(me, leadId);
+  const when = happenedAt(at);
+  const updated = unwrap(
+    await db().from("leads").update({ arrived_at: when }).eq("id", leadId).is("arrived_at", null).select("id"),
+  ) as { id: string }[];
+  if (updated.length) {
+    await logActivity({ contactId: job.contact_id, leadId, contractorId: me.id, kind: "job", body: `${me.name} started the job`, at: when });
+  }
+}
+
+const PHOTO_TYPES: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
+
+export async function savePhoto(me: CrewMember, photo: { id: string; leadId: string; kind: "start" | "end"; at: string; file: File }) {
+  const { data: saved } = await db().from("job_photos").select("id").eq("id", photo.id).maybeSingle();
+  if (saved) return;
+
+  const job = await ownJob(me, photo.leadId);
+  if (job.ended_at) throw new JobChangedError();
+  const ext = PHOTO_TYPES[photo.file.type];
+  if (!ext) throw new UserError("That photo type isn't supported. Take the photo again.");
+  if (photo.file.size > 10 * 1024 * 1024) throw new UserError("That photo is too big. Take it again.");
+
+  const path = `${photo.leadId}/${photo.id}.${ext}`;
+  const upload = await db().storage.from("job-photos").upload(path, photo.file, { contentType: photo.file.type, upsert: true });
+  if (upload.error) throw new Error(upload.error.message);
+
+  const when = happenedAt(photo.at);
+  const insert = await db()
+    .from("job_photos")
+    .insert({ id: photo.id, lead_id: photo.leadId, contractor_id: me.id, kind: photo.kind, path, taken_at: when });
+  if (insert.error) {
+    if (insert.error.code === "23505") return; // the same photo, sent twice at once
+    throw new Error(insert.error.message);
+  }
+  await logActivity({
+    contactId: job.contact_id,
+    leadId: photo.leadId,
+    contractorId: me.id,
+    kind: "job",
+    body: `${me.name} uploaded ${photo.kind === "start" ? "a start" : "an end"} photo`,
+    at: when,
+  });
+}
+
+export async function saveNote(me: CrewMember, note: { id: string; leadId: string; at: string; body: string }) {
+  const body = note.body.trim();
+  if (!body) return;
+  const { data: saved } = await db().from("contractor_notes").select("id").eq("id", note.id).maybeSingle();
+  if (saved) return;
+
+  const job = await ownJob(me, note.leadId);
+  const when = happenedAt(note.at);
+  const insert = await db().from("contractor_notes").insert({
+    id: note.id,
+    contact_id: job.contact_id,
+    lead_id: note.leadId,
+    contractor_id: me.id,
+    body: body.slice(0, 5000),
+    written_at: when,
+  });
+  if (insert.error) {
+    if (insert.error.code === "23505") return;
+    throw new Error(insert.error.message);
+  }
+  await logActivity({ contactId: job.contact_id, leadId: note.leadId, contractorId: me.id, kind: "job", body: `${me.name} left a note`, at: when });
+}
+
+export async function endJob(me: CrewMember, leadId: string, at: string) {
+  const { error } = await db().rpc("crm_end_job", { p_lead_id: leadId, p_contractor_id: me.id, p_at: happenedAt(at) });
+  if (!error) return;
+  if (error.message.includes("not_your_job")) throw new JobChangedError();
+  if (error.message.includes("photos_missing")) throw new UserError("Take a start photo and an end photo before ending the job.");
+  throw new Error(error.message);
+}
+
+// ─── For the CRM ────────────────────────────────────────────────────────────
+
+export type JobPhoto = { id: string; kind: "start" | "end"; url: string; takenAt: string; contractorName: string | null };
+
+/** A job's photos with links that work for an hour (the bucket is private). */
+export async function listJobPhotos(leadId: string): Promise<JobPhoto[]> {
+  const rows = unwrap(
+    await db().from("job_photos").select("id, kind, path, taken_at, contractor:contractors(name)").eq("lead_id", leadId).order("taken_at"),
+  ) as unknown as { id: string; kind: "start" | "end"; path: string; taken_at: string; contractor: { name: string } | null }[];
+  if (!rows.length) return [];
+  const { data: signed } = await db()
+    .storage.from("job-photos")
+    .createSignedUrls(rows.map((r) => r.path), 60 * 60);
+  return rows.flatMap((r, i) => {
+    const url = signed?.[i]?.signedUrl;
+    return url ? [{ id: r.id, kind: r.kind, url, takenAt: r.taken_at, contractorName: r.contractor?.name ?? null }] : [];
+  });
+}
+
+export type ContractorNote = { id: string; body: string; writtenAt: string; contractorName: string | null; leadId: string | null; job: string | null };
+
+/** The Contractor Notes section on a customer's profile, newest first. */
+export async function listContractorNotes(contactId: string): Promise<ContractorNote[]> {
+  const rows = unwrap(
+    await db()
+      .from("contractor_notes")
+      .select("id, body, written_at, lead_id, contractor:contractors(name), lead:leads(title)")
+      .eq("contact_id", contactId)
+      .order("written_at", { ascending: false }),
+  ) as unknown as { id: string; body: string; written_at: string; lead_id: string | null; contractor: { name: string } | null; lead: { title: string } | null }[];
+  return rows.map((r) => ({
+    id: r.id,
+    body: r.body,
+    writtenAt: r.written_at,
+    contractorName: r.contractor?.name ?? null,
+    leadId: r.lead_id,
+    job: r.lead?.title ?? null,
+  }));
+}

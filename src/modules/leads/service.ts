@@ -1,9 +1,13 @@
 import "server-only";
+import { after } from "next/server";
+import { formatDay } from "@/lib/dates";
+import { formatWindow, isJobType, jobTypeFromTitle, type JobType } from "@/lib/jobs";
 import { db, unwrap } from "@/lib/server/db";
 import { UserError } from "@/lib/result";
 import { logActivity } from "../activity/service";
 import type { Viewer } from "../auth/viewer";
 import { contractorsForJob, type JobNeeds } from "../contractors/service";
+import { jobSnapshot, notifyContractor, type JobChange } from "../notify/jobs";
 import { toContact, upsertContact, type ContactInput, type ContactRow } from "../contacts/service";
 import { listStages, stageBySystemKey, type Stage } from "../pipeline/service";
 import { leadMoney, type LeadRecord, type LeadStatus, type LeadView } from "./types";
@@ -21,8 +25,12 @@ type LeadRow = {
   pay_mode: "deposit" | "full" | null;
   promo_code: string | null;
   install_date: string | null;
+  install_time: string | null;
+  job_type: JobType | null;
   well_water: boolean;
   contractor_id: string | null;
+  arrived_at: string | null;
+  ended_at: string | null;
   source: "website" | "manual";
   closed_at: string | null;
   close_note: string | null;
@@ -47,8 +55,12 @@ export function toRecord(r: LeadRow): LeadRecord {
     payMode: r.pay_mode,
     promoCode: r.promo_code,
     installDate: r.install_date,
+    installTime: r.install_time,
+    jobType: r.job_type,
     wellWater: r.well_water,
     contractorId: r.contractor_id,
+    arrivedAt: r.arrived_at,
+    endedAt: r.ended_at,
     source: r.source,
     closedAt: r.closed_at,
     closeNote: r.close_note,
@@ -65,7 +77,11 @@ function toView(r: JoinedRow, viewer: Viewer): LeadView {
     stageId: r.stage_id,
     title: r.title,
     installDate: r.install_date,
+    installTime: r.install_time,
+    jobType: r.job_type,
     wellWater: r.well_water,
+    arrivedAt: r.arrived_at,
+    endedAt: r.ended_at,
     promoCode: r.promo_code,
     source: r.source,
     closedAt: r.closed_at,
@@ -142,7 +158,8 @@ export async function listInstalls(viewer: Viewer, from: string, to: string): Pr
       .neq("status", "follow_up")
       .gte("install_date", from)
       .lte("install_date", to)
-      .order("install_date"),
+      .order("install_date")
+      .order("install_time", { nullsFirst: false }),
   ) as unknown as JoinedRow[];
   return rows.map((r) => toView(r, viewer));
 }
@@ -157,6 +174,8 @@ export type NewLead = {
   payMode?: "deposit" | "full" | null;
   promoCode?: string | null;
   installDate?: string | null;
+  /** Read from the title when not given */
+  jobType?: JobType | null;
   source: "website" | "manual";
   authorId?: string | null;
 };
@@ -184,6 +203,7 @@ export async function createLead(input: NewLead): Promise<{ leadId: string; cont
         pay_mode: input.payMode ?? null,
         promo_code: input.promoCode || null,
         install_date: input.installDate || null,
+        job_type: input.jobType ?? jobTypeFromTitle(title),
         source: input.source,
       })
       .select("id")
@@ -228,7 +248,24 @@ export async function moveLead(viewer: Viewer, leadId: string, stageId: string, 
 
 export async function moveToFollowUp(viewer: Viewer, leadId: string, note: string) {
   if (!note.trim()) throw new UserError("Add a note saying why before moving it to Follow-ups.");
+  const lead = await getLeadRecord(leadId);
   unwrap(await db().rpc("crm_move_to_follow_up", { p_lead_id: leadId, p_note: note, p_author: viewer.id }));
+  if (lead && onContractorsList(lead)) tellContractor(lead.contractorId, leadId, "removed");
+}
+
+// ─── Telling the contractor ─────────────────────────────────────────────────
+
+/** A job shows in the contractor app once it's assigned and has a date, until it's ended. */
+function onContractorsList(lead: Pick<LeadRecord, "contractorId" | "installDate" | "endedAt">): lead is LeadRecord & { contractorId: string } {
+  return Boolean(lead.contractorId && lead.installDate && !lead.endedAt);
+}
+
+/** Push + email after the response goes out, so the CRM doesn't wait on them. */
+function tellContractor(contractorId: string, leadId: string, change: JobChange, reason?: string) {
+  after(async () => {
+    const job = await jobSnapshot(leadId);
+    if (job) await notifyContractor(contractorId, job, change, reason);
+  });
 }
 
 export async function completeLead(viewer: Viewer, leadId: string, note: string) {
@@ -244,7 +281,7 @@ export async function reopenLead(viewer: Viewer, leadId: string, stageId: string
 
 export type LeadChanges = {
   title?: string;
-  installDate?: string | null;
+  jobType?: JobType | null;
   wellWater?: boolean;
   totalCents?: number;
 };
@@ -255,7 +292,10 @@ export async function updateLead(leadId: string, changes: LeadChanges) {
     if (!changes.title.trim()) throw new UserError("Say what the job is.");
     patch.title = changes.title.trim();
   }
-  if (changes.installDate !== undefined) patch.install_date = changes.installDate || null;
+  if (changes.jobType !== undefined) {
+    if (changes.jobType !== null && !isJobType(changes.jobType)) throw new UserError("Pick what the job is.");
+    patch.job_type = changes.jobType;
+  }
   if (changes.wellWater !== undefined) patch.well_water = changes.wellWater;
   if (changes.totalCents !== undefined) {
     if (!Number.isInteger(changes.totalCents) || changes.totalCents < 0) throw new UserError("Enter a valid price.");
@@ -273,7 +313,11 @@ export async function assignContractor(viewer: Viewer, leadId: string, contracto
       throw new UserError("That contractor doesn't cover this job's area, or doesn't do well installs.");
     }
   }
-  unwrap(await db().from("leads").update({ contractor_id: contractorId }).eq("id", leadId));
+  if (contractorId === lead.contractorId) return;
+  // A new contractor starts the job fresh.
+  unwrap(await db().from("leads").update({ contractor_id: contractorId, arrived_at: null }).eq("id", leadId));
+  if (onContractorsList(lead)) tellContractor(lead.contractorId, leadId, "removed");
+  if (contractorId && lead.installDate && !lead.endedAt) tellContractor(contractorId, leadId, "new");
 
   let body = "Unassigned the contractor";
   if (contractorId) {
@@ -281,6 +325,35 @@ export async function assignContractor(viewer: Viewer, leadId: string, contracto
     body = `Assigned to ${data?.name ?? "a contractor"}`;
   }
   await logActivity({ contactId: lead.contactId, leadId, authorId: viewer.id, kind: "assigned", body });
+}
+
+/**
+ * Sets or changes the install date and the start of its 4-hour window.
+ * Changing an existing date needs a reason; the contractor is told either way.
+ */
+export async function scheduleLead(viewer: Viewer, leadId: string, date: string, time: string, reason: string) {
+  const lead = await getLeadRecord(leadId);
+  if (!lead || lead.status === "follow_up") throw new UserError("That job isn't on the board anymore. Reload the page.");
+  if (lead.endedAt) throw new UserError("The contractor already ended this job.");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new UserError("Pick the install date.");
+  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) throw new UserError("Pick when the 4-hour window starts.");
+
+  const next = { install_date: date, install_time: `${time}:00` };
+  const sameAsBefore = lead.installDate === date && lead.installTime?.slice(0, 5) === time;
+  if (sameAsBefore) return;
+  const moving = Boolean(lead.installDate);
+  if (moving && !reason.trim()) throw new UserError("Say why it's being rescheduled.");
+
+  // Rescheduled: the contractor starts over on the new day.
+  unwrap(await db().from("leads").update({ ...next, arrived_at: null }).eq("id", leadId));
+
+  const label = (d: string, t: string | null) => [formatDay(d), formatWindow(t)].filter(Boolean).join(", ");
+  const body = moving
+    ? `Rescheduled from ${label(lead.installDate!, lead.installTime)} to ${label(date, time)}. Reason: ${reason.trim()}`
+    : `Scheduled for ${label(date, time)}`;
+  await logActivity({ contactId: lead.contactId, leadId, authorId: viewer.id, kind: "rescheduled", body });
+
+  if (lead.contractorId) tellContractor(lead.contractorId, leadId, moving ? "rescheduled" : "new", moving ? reason.trim() : undefined);
 }
 
 /** Where the job is and whether it's on well water: what decides who can take it. */
@@ -292,5 +365,10 @@ export async function jobNeeds(lead: Pick<LeadRecord, "contactId" | "wellWater">
 export async function deleteLead(leadId: string) {
   const { count } = await db().from("payments").select("id", { count: "exact", head: true }).eq("lead_id", leadId);
   if (count) throw new UserError("This lead has payments on it, so it can't be deleted. Move it to Follow-ups instead.");
+  const [lead, job] = await Promise.all([getLeadRecord(leadId), jobSnapshot(leadId)]);
   unwrap(await db().from("leads").delete().eq("id", leadId));
+  if (lead && job && onContractorsList(lead)) {
+    const contractorId = lead.contractorId;
+    after(() => notifyContractor(contractorId, job, "removed"));
+  }
 }

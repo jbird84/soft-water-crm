@@ -5,7 +5,7 @@ import { requireViewer } from "@/modules/auth/viewer";
 import { listContractors } from "@/modules/contractors/service";
 import { Avatar } from "@/ui/Avatar";
 import { Badge, Card, EmptyState, PageHeader } from "@/ui/Page";
-import { ContractorButton } from "./ContractorControls";
+import { AppAccessButton, ContractorButton } from "./ContractorControls";
 
 export const metadata: Metadata = { title: "Contractors" };
 
@@ -18,7 +18,7 @@ export default async function ContractorsPage() {
     <>
       <PageHeader
         title="Contractors"
-        description="Installers you assign jobs to on a lead. A lead only offers contractors whose travel area covers it. They can't sign in to the CRM; the contractor app comes next."
+        description="Installers you assign jobs to on a lead. A lead only offers contractors whose travel area covers it. They can't sign in to the CRM; with App access they use the job app on their phone."
         actions={manage && <ContractorButton />}
       />
       {contractors.length === 0 ? (
@@ -45,7 +45,9 @@ export default async function ContractorsPage() {
                   <Badge>
                     {c.openJobs} open job{c.openJobs === 1 ? "" : "s"}
                   </Badge>
+                  {c.appAccess && <Badge color="#3f7f6c">Job app</Badge>}
                   {!c.active && <Badge>Turned off</Badge>}
+                  {manage && <AppAccessButton contractor={c} />}
                   {manage && <ContractorButton contractor={c} />}
                 </div>
               </li>

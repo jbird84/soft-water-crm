@@ -2,9 +2,10 @@
 
 import { useRouter } from "next/navigation";
 import { useActionState, useState } from "react";
+import { JOB_TYPES, type JobType } from "@/lib/jobs";
 import { createLeadAction } from "@/modules/leads/actions";
 import { Button } from "@/ui/Button";
-import { Field, FormError, Input } from "@/ui/Field";
+import { Field, FormError, Input, Select } from "@/ui/Field";
 import { Modal } from "@/ui/Modal";
 
 /** For phone-in or walk-in jobs. Website orders come in on their own. */
@@ -41,8 +42,15 @@ export function AddLeadButton({ canSetPrice }: { canSetPrice: boolean }) {
               <Input name="price" inputMode="decimal" placeholder="2,888" />
             </Field>
           )}
-          <Field label="Install date">
-            <Input name="installDate" type="date" />
+          <Field label="Job type" hint="Set the install date and time on the lead">
+            <Select name="jobType" defaultValue="">
+              <option value="">Pick one</option>
+              {(Object.keys(JOB_TYPES) as JobType[]).map((t) => (
+                <option key={t} value={t}>
+                  {JOB_TYPES[t].label}
+                </option>
+              ))}
+            </Select>
           </Field>
           <Field label="Email">
             <Input name="email" type="email" />

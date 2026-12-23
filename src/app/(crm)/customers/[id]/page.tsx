@@ -7,6 +7,7 @@ import { listForContact } from "@/modules/activity/service";
 import { can } from "@/modules/auth/permissions";
 import { requireViewer } from "@/modules/auth/viewer";
 import { getContact } from "@/modules/contacts/service";
+import { listContractorNotes } from "@/modules/crew/service";
 import { listForContact as listProductsForContact, upcomingArrival } from "@/modules/customer-products/service";
 import { SHIP_DAYS_BEFORE_ARRIVAL } from "@/modules/customer-products/schedule";
 import { listLeadsForContact } from "@/modules/leads/service";
@@ -33,13 +34,14 @@ export default async function CustomerPage({ params }: PageProps<"/customers/[id
   if (!contact) notFound();
 
   const showMoney = can(viewer, "money.view");
-  const [leads, activity, payments, customerProducts, products, settings] = await Promise.all([
+  const [leads, activity, payments, customerProducts, products, settings, contractorNotes] = await Promise.all([
     listLeadsForContact(id, viewer),
     listForContact(id),
     showMoney ? listPaymentsForContact(id) : Promise.resolve([]),
     listProductsForContact(id),
     listProducts(),
     getSettings(),
+    listContractorNotes(id),
   ]);
   const today = todayIn(settings.time_zone);
   const productItems = customerProducts.map((p) => ({
@@ -134,6 +136,33 @@ export default async function CustomerPage({ params }: PageProps<"/customers/[id
               )}
             </Card>
           )}
+
+          <Card>
+            <CardHeader title={`Contractor Notes (${contractorNotes.length})`} />
+            {contractorNotes.length === 0 ? (
+              <p className="px-5 py-4 text-sm text-muted">Notes contractors leave in the app show up here.</p>
+            ) : (
+              <ul className="divide-y divide-border">
+                {contractorNotes.map((n) => (
+                  <li key={n.id} className="px-5 py-3">
+                    <p className="whitespace-pre-wrap text-sm text-ink">{n.body}</p>
+                    <p className="mt-1 text-xs text-muted">
+                      <span className="font-semibold text-body">{n.contractorName ?? "Contractor"}</span> ·{" "}
+                      {formatDateTime(n.writtenAt, settings.time_zone)}
+                      {n.leadId && (
+                        <>
+                          {" · "}
+                          <Link href={`/leads/${n.leadId}`} className="hover:underline">
+                            {n.job ?? "Job"}
+                          </Link>
+                        </>
+                      )}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Card>
 
           <Card>
             <CardHeader title="Notes and history" />

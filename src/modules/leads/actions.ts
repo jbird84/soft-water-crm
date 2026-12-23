@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
+import { isJobType } from "@/lib/jobs";
 import { parseDollars } from "@/lib/money";
 import { attempt, UserError } from "@/lib/result";
 import { addNote } from "../activity/service";
@@ -66,7 +67,7 @@ export async function createLeadAction(_prev: unknown, form: FormData) {
       contact: { name: get("name"), phone: get("phone"), email: get("email"), address: get("address"), city: get("city"), state: get("state"), zip: get("zip") },
       title: get("title"),
       totalCents: price,
-      installDate: get("installDate") || null,
+      jobType: isJobType(get("jobType")) ? (get("jobType") as leads.NewLead["jobType"]) : null,
       source: "manual",
       authorId: viewer.id,
     });
@@ -77,7 +78,7 @@ export async function createLeadAction(_prev: unknown, form: FormData) {
 
 export async function updateLeadAction(
   leadId: string,
-  changes: { title?: string; installDate?: string | null; wellWater?: boolean; price?: string },
+  changes: { title?: string; jobType?: string | null; wellWater?: boolean; price?: string },
 ) {
   return attempt(async () => {
     const viewer = await authorize();
@@ -90,10 +91,18 @@ export async function updateLeadAction(
     }
     await leads.updateLead(leadId, {
       title: changes.title,
-      installDate: changes.installDate,
+      jobType: changes.jobType === undefined ? undefined : isJobType(changes.jobType) ? changes.jobType : null,
       wellWater: changes.wellWater === undefined ? undefined : Boolean(changes.wellWater),
       totalCents,
     });
+    refreshAll();
+  });
+}
+
+export async function scheduleLeadAction(leadId: string, date: string, time: string, reason: string) {
+  return attempt(async () => {
+    const viewer = await authorize();
+    await leads.scheduleLead(viewer, leadId, date, time, reason);
     refreshAll();
   });
 }

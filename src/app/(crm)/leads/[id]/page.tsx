@@ -7,13 +7,17 @@ import { listForLead } from "@/modules/activity/service";
 import { can } from "@/modules/auth/permissions";
 import { requireViewer } from "@/modules/auth/viewer";
 import { contractorsForJob } from "@/modules/contractors/service";
+import { listContractorNotes, listJobPhotos } from "@/modules/crew/service";
 import { getLead } from "@/modules/leads/service";
 import { listStages } from "@/modules/pipeline/service";
+import { getSettings } from "@/modules/settings/service";
 import { Badge, Card, CardHeader, PageHeader } from "@/ui/Page";
+import { JobProgress } from "../../JobProgress";
 import { Timeline } from "../../Timeline";
 import { LeadActions } from "./LeadActions";
 import { LeadDetailsForm } from "./LeadDetailsForm";
 import { MoneyPanel } from "./MoneyPanel";
+import { ScheduleCard } from "./ScheduleCard";
 
 export const metadata: Metadata = { title: "Lead" };
 
@@ -25,11 +29,16 @@ export default async function LeadPage({ params }: PageProps<"/leads/[id]">) {
   const lead = await getLead(id, viewer);
   if (!lead) notFound();
 
-  const [stages, coverage, activity] = await Promise.all([
+  const [stages, coverage, activity, photos, notes, settings] = await Promise.all([
     listStages(),
     contractorsForJob({ zip: lead.contact.zip, wellWater: lead.wellWater }),
     listForLead(id),
+    listJobPhotos(id),
+    listContractorNotes(lead.contactId),
+    getSettings(),
   ]);
+  const jobNotes = notes.filter((n) => n.leadId === id);
+  const showProgress = Boolean(lead.contractor || lead.arrivedAt || photos.length || jobNotes.length);
   const stage = stages.find((s) => s.id === lead.stageId);
 
   return (
@@ -101,6 +110,10 @@ export default async function LeadPage({ params }: PageProps<"/leads/[id]">) {
             </div>
           </Card>
 
+          {showProgress && (
+            <JobProgress arrivedAt={lead.arrivedAt} endedAt={lead.endedAt} photos={photos} notes={jobNotes} timeZone={settings.time_zone} />
+          )}
+
           <Card>
             <CardHeader title="Notes and history" />
             <div className="p-5">
@@ -110,6 +123,15 @@ export default async function LeadPage({ params }: PageProps<"/leads/[id]">) {
         </div>
 
         <div className="space-y-6">
+          {lead.status !== "follow_up" && (
+            <ScheduleCard
+              leadId={lead.id}
+              installDate={lead.installDate}
+              installTime={lead.installTime}
+              contractorName={lead.contractor?.name ?? null}
+              ended={Boolean(lead.endedAt) || lead.status === "completed"}
+            />
+          )}
           <MoneyPanel lead={lead} canRecord={can(viewer, "payments.record")} />
           <LeadActions lead={lead} stage={stage} stages={stages} canDelete={can(viewer, "leads.delete")} />
         </div>

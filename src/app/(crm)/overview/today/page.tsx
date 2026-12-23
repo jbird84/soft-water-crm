@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { addDays, formatDay, formatLongDate, todayIn } from "@/lib/dates";
+import { formatWindow } from "@/lib/jobs";
 import { formatCents } from "@/lib/money";
 import { formatPhone } from "@/lib/phone";
 import { requireViewer } from "@/modules/auth/viewer";
@@ -82,7 +83,10 @@ export default async function TodayPage({ searchParams }: PageProps<"/overview/t
                   <Link href={`/leads/${lead.id}`} className="font-semibold text-ink hover:underline">
                     {lead.contact.name}
                   </Link>
-                  <p className="text-sm text-body">{lead.title}</p>
+                  <p className="text-sm text-body">
+                    {lead.installTime && <span className="font-semibold">{formatWindow(lead.installTime)} · </span>}
+                    {lead.title}
+                  </p>
                   <p className="mt-1 text-sm text-muted">
                     <a href={`tel:${lead.contact.phone}`} className="text-brand-strong hover:underline">
                       {formatPhone(lead.contact.phone)}
@@ -106,7 +110,13 @@ export default async function TodayPage({ searchParams }: PageProps<"/overview/t
                   {lead.money.dueCents > 0 && (
                     <span className="text-sm font-semibold text-warning">{formatCents(lead.money.dueCents)} due</span>
                   )}
-                  {lead.status === "completed" && <Badge color="#3f7f6c">Done</Badge>}
+                  {lead.status === "completed" ? (
+                    <Badge color="#3f7f6c">Done</Badge>
+                  ) : lead.endedAt ? (
+                    <Badge color="#3f7f6c">Job ended</Badge>
+                  ) : (
+                    lead.arrivedAt && <Badge color="#d9822b">On site</Badge>
+                  )}
                   <Badge color={lead.contractor ? CALENDAR_KINDS.install.color : "#b42318"}>
                     {lead.contractor?.name ?? "No contractor"}
                   </Badge>

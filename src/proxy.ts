@@ -3,12 +3,21 @@ import { NextResponse, type NextRequest } from "next/server";
 
 /**
  * Keeps the Supabase sign-in cookie fresh and sends signed-out visitors to
- * /login. This is only a quick first check: pages and actions still verify
- * the user and their role on the server (modules/auth/viewer.ts).
+ * /login (or the contractor app's /crew/login). This is only a quick first
+ * check: pages and actions still verify the user and their role on the
+ * server (modules/auth/viewer.ts, modules/crew/auth.ts).
  */
-const PUBLIC_PATHS = ["/login", "/setup", "/paid", "/api/"];
+const PUBLIC_PATHS = ["/login", "/setup", "/paid", "/api/", "/crew/login", "/crew/sw.js", "/crew/manifest.webmanifest", "/crew/icon"];
 
 export async function proxy(request: NextRequest) {
+  const { pathname } = request.nextUrl;
+  const isCrew = pathname === "/crew" || pathname.startsWith("/crew/");
+
+  // crew.letsgoh2o.com is only the contractor app.
+  if (request.headers.get("host")?.startsWith("crew.") && !isCrew && !pathname.startsWith("/api/")) {
+    return NextResponse.redirect(new URL("/crew", request.url));
+  }
+
   let response = NextResponse.next({ request });
 
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
@@ -36,10 +45,10 @@ export async function proxy(request: NextRequest) {
   // Checks the signed token locally (no trip to Supabase) and refreshes it
   // when it's about to expire.
   const { data } = await supabase.auth.getClaims();
-  const isPublic = PUBLIC_PATHS.some((p) => request.nextUrl.pathname.startsWith(p));
+  const isPublic = PUBLIC_PATHS.some((p) => pathname.startsWith(p));
 
   if (!data?.claims && !isPublic) {
-    return NextResponse.redirect(new URL("/login", request.url));
+    return NextResponse.redirect(new URL(isCrew ? "/crew/login" : "/login", request.url));
   }
   return response;
 }

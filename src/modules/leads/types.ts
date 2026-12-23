@@ -1,3 +1,4 @@
+import type { JobType } from "@/lib/jobs";
 import type { Role } from "../auth/permissions";
 import { can } from "../auth/permissions";
 
@@ -17,8 +18,12 @@ export type LeadRecord = {
   payMode: "deposit" | "full" | null;
   promoCode: string | null;
   installDate: string | null;
+  installTime: string | null; // HH:MM:SS, start of the 4-hour window
+  jobType: JobType | null;
   wellWater: boolean;
   contractorId: string | null;
+  arrivedAt: string | null;
+  endedAt: string | null;
   source: "website" | "manual";
   closedAt: string | null;
   closeNote: string | null;
@@ -49,7 +54,12 @@ export type LeadView = {
   stageId: string;
   title: string;
   installDate: string | null;
+  installTime: string | null;
+  jobType: JobType | null;
   wellWater: boolean;
+  /** From the contractor app */
+  arrivedAt: string | null;
+  endedAt: string | null;
   promoCode: string | null;
   source: "website" | "manual";
   closedAt: string | null;

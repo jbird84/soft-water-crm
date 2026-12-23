@@ -17,6 +17,8 @@ const KIND_LABELS: Record<ActivityKind, string> = {
   payment: "Payment",
   assigned: "Contractor",
   product: "Product",
+  job: "Contractor app",
+  rescheduled: "Schedule",
 };
 
 /** Notes and history, newest first. Pass leadId to allow adding notes. */

@@ -82,3 +82,26 @@ await db.query("insert into activity (contact_id, kind, body) values ($1,'produc
 threw = false;
 try { await db.query("delete from products where id=$1", [product.id]); } catch (e) { threw = e.code === "23503" || String(e.message).includes("foreign key"); }
 check("product in use can't be deleted", threw);
+
+// Contractor app: End job needs both photos, is the contractor's own, and is safe to retry.
+const crew = await one("insert into contractors (name) values ('Mike') returning id");
+const other = await one("insert into contractors (name) values ('Ann') returning id");
+const job = await one(
+  "insert into leads (contact_id, stage_id, title, contractor_id, install_date) values ($1,$2,'Softener',$3,'2027-01-05') returning id",
+  [c2.id, await stage("scheduled"), crew.id],
+);
+const endJob = (who) => one("select crm_end_job($1,$2,now()) as r", [job.id, who]);
+const fails = async (fn, text) => {
+  try { await fn(); return false; } catch (e) { return String(e.message).includes(text); }
+};
+check("someone else can't end it", await fails(() => endJob(other.id), "not_your_job"));
+check("needs photos", await fails(() => endJob(crew.id), "photos_missing"));
+await db.query("insert into job_photos (id, lead_id, contractor_id, kind, path, taken_at) values (gen_random_uuid(),$1,$2,'start','a',now())", [job.id, crew.id]);
+check("needs the end photo too", await fails(() => endJob(crew.id), "photos_missing"));
+await db.query("insert into job_photos (id, lead_id, contractor_id, kind, path, taken_at) values (gen_random_uuid(),$1,$2,'end','b',now())", [job.id, crew.id]);
+check("ended", (await endJob(crew.id)).r === true);
+check("retry is harmless", (await endJob(crew.id)).r === false);
+const ended = await one("select s.system_key, l.ended_by, l.arrived_at from leads l join pipeline_stages s on s.id=l.stage_id where l.id=$1", [job.id]);
+check("moved to Installed", ended.system_key === "installed" && ended.ended_by === crew.id && ended.arrived_at);
+check("logged once", (await one("select count(*)::int as n from activity where lead_id=$1 and kind='job'", [job.id])).n === 1);
+console.log("all good");

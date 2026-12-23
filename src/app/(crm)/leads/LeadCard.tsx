@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { formatDay } from "@/lib/dates";
+import { formatWindow } from "@/lib/jobs";
 import { formatCents } from "@/lib/money";
 import { formatPhone } from "@/lib/phone";
 import { completeLeadAction, moveToFollowUpAction } from "@/modules/leads/actions";
@@ -25,11 +26,20 @@ export function LeadCard({ lead, stage, dragging = false }: { lead: LeadView; st
       <dl className="mt-2 space-y-0.5 text-xs text-muted">
         <div>{formatPhone(lead.contact.phone)}</div>
         {place && <div>{place}</div>}
-        {lead.installDate && <div>Install {formatDay(lead.installDate)}</div>}
+        {lead.installDate && (
+          <div>
+            Install {formatDay(lead.installDate)}
+            {lead.installTime && `, ${formatWindow(lead.installTime)}`}
+          </div>
+        )}
         {lead.contractor && <div>Contractor: {lead.contractor.name}</div>}
       </dl>
 
       <div className="mt-2 flex flex-wrap gap-1.5">
+        {lead.arrivedAt && !lead.endedAt && (
+          <span className="rounded-full bg-warning-soft px-2 py-0.5 text-xs font-semibold text-warning">Contractor on site</span>
+        )}
+        {lead.endedAt && <span className="rounded-full bg-brand-soft px-2 py-0.5 text-xs font-semibold text-brand-strong">Job ended</span>}
         {due > 0 && (
           <span className="rounded-full bg-warning-soft px-2 py-0.5 text-xs font-semibold text-warning">
             {formatCents(due)} due

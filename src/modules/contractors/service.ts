@@ -6,8 +6,9 @@ import { lookupZip, milesBetween } from "../geo/service";
 
 /**
  * Contractors get assigned jobs on the Leads board. They can't sign in to the
- * CRM; the contractor app (later) will use appAccess. Each one covers the
- * area within radiusMiles of their home ZIP.
+ * CRM; with appAccess they sign in to the contractor app (/crew) with their
+ * email and a password an admin sets. Each one covers the area within
+ * radiusMiles of their home ZIP.
  */
 export type Contractor = {
   id: string;
@@ -149,12 +150,76 @@ export async function addContractor(input: ContractorInput, image?: string | nul
 
 export async function updateContractor(id: string, input: ContractorInput & { active: boolean }, image?: string | null) {
   const patch = { ...(await clean(input)), active: input.active, ...(image !== undefined && { image_path: image }) };
+  const login = await appLogin(id);
+  // Their app sign-in is their email, so the two change together.
+  if (login && patch.email !== login.email) {
+    if (!patch.email) throw new UserError("They sign in to the app with their email. Turn off app access first to remove it.");
+    const { error } = await db().auth.admin.updateUserById(login.authUserId, { email: patch.email, email_confirm: true });
+    if (error) throw new UserError(emailTakenMessage(error.message));
+  }
   unwrap(await db().from("contractors").update(patch).eq("id", id));
 }
 
 /** Their jobs stay; they just show as unassigned. Returns their photo's path to clean up. */
 export async function deleteContractor(id: string): Promise<string | null> {
   const image = await getContractorImage(id);
+  const login = await appLogin(id);
   unwrap(await db().from("contractors").delete().eq("id", id));
+  if (login) await db().auth.admin.deleteUser(login.authUserId);
   return image;
+}
+
+// ─── Contractor app sign-in ─────────────────────────────────────────────────
+
+export const MIN_PASSWORD = 8;
+
+async function appLogin(id: string): Promise<{ authUserId: string; email: string | null } | null> {
+  const { data } = await db().from("contractors").select("auth_user_id, email").eq("id", id).maybeSingle();
+  return data?.auth_user_id ? { authUserId: data.auth_user_id, email: data.email } : null;
+}
+
+const emailTakenMessage = (message: string) =>
+  /already|registered|exists/i.test(message)
+    ? "That email already has a login (maybe a CRM user). Give the contractor a different email."
+    : "Couldn't save their app sign-in. Try again.";
+
+/**
+ * Turns on app access with this password, or sets a new password if they
+ * already have it (an admin resetting a forgotten one).
+ */
+export async function setAppPassword(id: string, password: string) {
+  if (password.length < MIN_PASSWORD) throw new UserError(`Use a password of at least ${MIN_PASSWORD} characters.`);
+  const { data: contractor } = await db().from("contractors").select("email, auth_user_id").eq("id", id).maybeSingle();
+  if (!contractor) throw new UserError("That contractor no longer exists.");
+  if (!contractor.email) throw new UserError("Add their email first. It's what they sign in with.");
+
+  if (contractor.auth_user_id) {
+    const { error } = await db().auth.admin.updateUserById(contractor.auth_user_id, { password });
+    if (error) throw new Error(error.message);
+    return;
+  }
+  const { data, error } = await db().auth.admin.createUser({ email: contractor.email, password, email_confirm: true });
+  if (error || !data.user) throw new UserError(emailTakenMessage(error?.message ?? ""));
+  const linked = await db().from("contractors").update({ auth_user_id: data.user.id }).eq("id", id);
+  if (linked.error) {
+    await db().auth.admin.deleteUser(data.user.id);
+    throw new Error(linked.error.message);
+  }
+}
+
+/** Takes away app access: their login and notifications go; their jobs and notes stay. */
+export async function removeAppAccess(id: string) {
+  const login = await appLogin(id);
+  if (!login) return;
+  unwrap(await db().from("push_subscriptions").delete().eq("contractor_id", id));
+  const { error } = await db().auth.admin.deleteUser(login.authUserId);
+  if (error) throw new Error(error.message);
+  // auth_user_id clears itself (on delete set null); this covers a login already gone.
+  unwrap(await db().from("contractors").update({ auth_user_id: null }).eq("id", id));
+}
+
+/** For the invite email. */
+export async function getContractorContact(id: string): Promise<{ name: string; email: string | null; appAccess: boolean } | null> {
+  const { data } = await db().from("contractors").select("name, email, auth_user_id").eq("id", id).maybeSingle();
+  return data ? { name: data.name, email: data.email, appAccess: Boolean(data.auth_user_id) } : null;
 }

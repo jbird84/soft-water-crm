@@ -12,9 +12,21 @@ type EnvName =
   | "STRIPE_WEBHOOK_SECRET"
   | "INTAKE_SECRET";
 
+/** Optional: features that use these turn themselves off when they're missing. */
+type OptionalEnvName =
+  | "RESEND_API_KEY" // email to contractors
+  | "EMAIL_FROM" // e.g. "Soft Water Pros <jobs@send.letsgoh2o.com>"
+  | "VAPID_PUBLIC_KEY" // push notifications to the contractor app
+  | "VAPID_PRIVATE_KEY"
+  | "CREW_URL"; // the contractor app's address, e.g. https://crew.letsgoh2o.com
+
 export function env(name: EnvName): string {
-  // Trimmed: a stray space pasted into a dashboard shouldn't break anything.
-  const value = process.env[name]?.trim();
+  const value = optionalEnv(name);
   if (!value) throw new Error(`Missing env var ${name}`);
   return value;
+}
+
+export function optionalEnv(name: EnvName | OptionalEnvName): string | undefined {
+  // Trimmed: a stray space pasted into a dashboard shouldn't break anything.
+  return process.env[name]?.trim() || undefined;
 }

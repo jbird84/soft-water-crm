@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { JOB_TYPES, type JobType } from "@/lib/jobs";
 import { assignContractorAction, updateLeadAction } from "@/modules/leads/actions";
 import type { LeadView } from "@/modules/leads/types";
 import { Button } from "@/ui/Button";
@@ -21,7 +22,7 @@ export function LeadDetailsForm({
   canEditPrice: boolean;
 }) {
   const [title, setTitle] = useState(lead.title);
-  const [installDate, setInstallDate] = useState(lead.installDate ?? "");
+  const [jobType, setJobType] = useState<JobType | "">(lead.jobType ?? "");
   const [wellWater, setWellWater] = useState(lead.wellWater);
   const [price, setPrice] = useState(lead.money.full ? (lead.money.totalCents / 100).toFixed(2) : "");
   const [error, setError] = useState<string | null>(null);
@@ -45,7 +46,7 @@ export function LeadDetailsForm({
         startTransition(async () => {
           const result = await updateLeadAction(lead.id, {
             title,
-            installDate: installDate || null,
+            jobType: jobType || null,
             wellWater,
             price: canEditPrice ? price : undefined,
           });
@@ -55,12 +56,19 @@ export function LeadDetailsForm({
       }}
     >
       <div className="sm:col-span-2">
-        <Field label="Job">
+        <Field label="Job description">
           <Input value={title} onChange={(e) => setTitle(e.target.value)} required />
         </Field>
       </div>
-      <Field label="Install date">
-        <Input type="date" value={installDate} onChange={(e) => setInstallDate(e.target.value)} />
+      <Field label="Job type" hint="Shown to the contractor">
+        <Select value={jobType} onChange={(e) => setJobType(e.target.value as JobType | "")}>
+          <option value="">Pick one</option>
+          {(Object.keys(JOB_TYPES) as JobType[]).map((t) => (
+            <option key={t} value={t}>
+              {JOB_TYPES[t].label}
+            </option>
+          ))}
+        </Select>
       </Field>
       {canEditPrice && (
         <Field label="Price" hint={lead.promoCode ? `Promo ${lead.promoCode} already taken off` : undefined}>

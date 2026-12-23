@@ -1,5 +1,6 @@
 import "server-only";
 import { addDays, daysInMonth, formatDay, isoDate, weekday } from "@/lib/dates";
+import { formatWindow } from "@/lib/jobs";
 import { db, unwrap } from "@/lib/server/db";
 import { listShipments } from "../customer-products/service";
 
@@ -30,7 +31,7 @@ async function installs(from: string, to: string): Promise<CalendarEvent[]> {
   const rows = unwrap(
     await db()
       .from("leads")
-      .select("id, title, install_date, status, contact:contacts(first_name, last_name), contractor:contractors(name)")
+      .select("id, title, install_date, install_time, status, contact:contacts(first_name, last_name), contractor:contractors(name)")
       .neq("status", "follow_up")
       .gte("install_date", from)
       .lte("install_date", to),
@@ -38,6 +39,7 @@ async function installs(from: string, to: string): Promise<CalendarEvent[]> {
     id: string;
     title: string;
     install_date: string;
+    install_time: string | null;
     status: string;
     contact: { first_name: string; last_name: string };
     contractor: { name: string } | null;
@@ -46,7 +48,7 @@ async function installs(from: string, to: string): Promise<CalendarEvent[]> {
     date: r.install_date,
     kind: "install",
     title: fullName(r.contact),
-    detail: [r.title, r.contractor?.name ?? "No contractor yet", r.status === "completed" ? "Done" : null].filter(Boolean).join(" · "),
+    detail: [formatWindow(r.install_time), r.title, r.contractor?.name ?? "No contractor yet", r.status === "completed" ? "Done" : null].filter(Boolean).join(" · "),
     href: `/leads/${r.id}`,
   }));
 }
