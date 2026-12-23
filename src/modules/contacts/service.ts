@@ -2,6 +2,8 @@ import "server-only";
 import { db, unwrap } from "@/lib/server/db";
 import { toE164 } from "@/lib/phone";
 import { UserError } from "@/lib/result";
+import { cleanEmail } from "@/lib/validate";
+import { checkZip } from "../geo/service";
 
 /**
  * Contacts are people, one per phone number. A contact appears on the
@@ -127,7 +129,9 @@ export async function updateContact(id: string, changes: Partial<ContactInput>) 
     if (date && !/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new UserError("Enter the birthday as a date.");
     patch.birth_date = date;
   }
-  const optional = { email: changes.email, address: changes.address, city: changes.city, state: changes.state, zip: changes.zip };
+  if (changes.email !== undefined) patch.email = cleanEmail(changes.email);
+  if (changes.zip !== undefined) patch.zip = await checkZip(changes.zip);
+  const optional = { address: changes.address, city: changes.city, state: changes.state };
   for (const [column, value] of Object.entries(optional)) {
     if (value !== undefined) patch[column] = value?.trim() || null;
   }

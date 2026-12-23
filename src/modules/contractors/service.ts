@@ -1,6 +1,7 @@
 import "server-only";
 import { db, unwrap } from "@/lib/server/db";
 import { toE164 } from "@/lib/phone";
+import { cleanEmail } from "@/lib/validate";
 import { UserError } from "@/lib/result";
 import { lookupZip, milesBetween } from "../geo/service";
 
@@ -132,7 +133,7 @@ async function clean(input: ContractorInput) {
   return {
     name,
     phone,
-    email: input.email.trim().toLowerCase() || null,
+    email: cleanEmail(input.email),
     zip: place.zip,
     city: place.city,
     state: place.state,

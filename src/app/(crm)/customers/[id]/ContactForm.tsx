@@ -5,6 +5,7 @@ import { formatPhone } from "@/lib/phone";
 import { updateContactAction } from "@/modules/contacts/actions";
 import type { Contact } from "@/modules/contacts/service";
 import { Button } from "@/ui/Button";
+import { EmailInput, PhoneInput, ZipInput } from "@/ui/ContactInputs";
 import { Field, FormError, Input } from "@/ui/Field";
 
 export function ContactForm({ contact }: { contact: Contact }) {
@@ -17,10 +18,10 @@ export function ContactForm({ contact }: { contact: Contact }) {
         <Input name="name" defaultValue={contact.name === "No name" ? "" : contact.name} />
       </Field>
       <Field label="Phone" hint="Their phone is what ties every job to this profile">
-        <Input name="phone" type="tel" defaultValue={formatPhone(contact.phone)} required />
+        <PhoneInput name="phone" defaultValue={formatPhone(contact.phone)} required />
       </Field>
       <Field label="Email">
-        <Input name="email" type="email" defaultValue={contact.email ?? ""} />
+        <EmailInput name="email" defaultValue={contact.email ?? ""} />
       </Field>
       <Field label="Birthday" hint="Shows on the calendar once they're a customer">
         <Input name="birthDate" type="date" defaultValue={contact.birthDate ?? ""} />
@@ -36,7 +37,7 @@ export function ContactForm({ contact }: { contact: Contact }) {
           <Input name="state" maxLength={2} defaultValue={contact.state ?? ""} />
         </Field>
         <Field label="ZIP">
-          <Input name="zip" maxLength={5} defaultValue={contact.zip ?? ""} />
+          <ZipInput name="zip" defaultValue={contact.zip ?? ""} />
         </Field>
       </div>
       <FormError message={state && !state.ok ? state.error : null} />

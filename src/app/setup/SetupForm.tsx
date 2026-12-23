@@ -3,6 +3,7 @@
 import { useActionState } from "react";
 import { createFirstAdmin } from "@/modules/auth/actions";
 import { Button } from "@/ui/Button";
+import { EmailInput } from "@/ui/ContactInputs";
 import { Field, FormError, Input } from "@/ui/Field";
 import { PasswordInput } from "@/ui/PasswordInput";
 
@@ -15,7 +16,7 @@ export function SetupForm() {
         <Input name="name" autoComplete="name" required autoFocus />
       </Field>
       <Field label="Email">
-        <Input name="email" type="email" autoComplete="email" required />
+        <EmailInput name="email" required />
       </Field>
       <Field label="Password" hint="At least 10 characters">
         <PasswordInput name="password" autoComplete="new-password" minLength={10} required />

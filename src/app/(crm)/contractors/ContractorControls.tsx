@@ -12,6 +12,7 @@ import {
 } from "@/modules/contractors/actions";
 import type { Contractor } from "@/modules/contractors/service";
 import { Button } from "@/ui/Button";
+import { EmailInput, PhoneInput, ZipInput } from "@/ui/ContactInputs";
 import { Field, FormError, Input } from "@/ui/Field";
 import { ImageInput } from "@/ui/ImageInput";
 import { Modal } from "@/ui/Modal";
@@ -40,14 +41,14 @@ export function ContractorButton({ contractor }: { contractor?: Contractor }) {
             <Input name="name" defaultValue={contractor?.name} required />
           </Field>
           <Field label="Phone">
-            <Input name="phone" type="tel" defaultValue={contractor?.phone ? formatPhone(contractor.phone) : ""} />
+            <PhoneInput name="phone" defaultValue={contractor?.phone ? formatPhone(contractor.phone) : ""} />
           </Field>
           <Field label="Email">
-            <Input name="email" type="email" defaultValue={contractor?.email ?? ""} />
+            <EmailInput name="email" defaultValue={contractor?.email ?? ""} />
           </Field>
           <div className="grid grid-cols-2 gap-4">
             <Field label="Home ZIP" hint={contractor?.city ? `${contractor.city}, ${contractor.state}` : "Sets their city"}>
-              <Input name="zip" inputMode="numeric" maxLength={5} pattern="\d{5}" defaultValue={contractor?.zip ?? ""} required />
+              <ZipInput name="zip" defaultValue={contractor?.zip ?? ""} required />
             </Field>
             <Field label="Travels up to" hint="Miles from their ZIP">
               <Input name="radiusMiles" type="number" min={1} max={500} defaultValue={contractor?.radiusMiles ?? 50} required />

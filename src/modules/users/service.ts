@@ -3,6 +3,7 @@ import { db, unwrap } from "@/lib/server/db";
 import { UserError } from "@/lib/result";
 import type { Role } from "../auth/permissions";
 import type { Viewer } from "../auth/viewer";
+import { cleanEmail } from "@/lib/validate";
 
 export type CrmUser = {
   id: string;
@@ -33,8 +34,8 @@ export async function listUsers(): Promise<CrmUser[]> {
 
 export async function createUser(input: { name: string; email: string; role: Role; password: string; image?: string | null }) {
   const name = input.name.trim();
-  const email = input.email.trim().toLowerCase();
-  if (!name || !email.includes("@")) throw new UserError("Enter a name and email.");
+  if (!name) throw new UserError("Enter a name.");
+  const email = cleanEmail(input.email, true) as string;
   if (input.password.length < 10) throw new UserError("Use a temporary password of at least 10 characters.");
 
   const { data, error } = await db().auth.admin.createUser({ email, password: input.password, email_confirm: true });

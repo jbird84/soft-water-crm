@@ -11,6 +11,7 @@ import {
 } from "@/modules/users/actions";
 import type { CrmUser } from "@/modules/users/service";
 import { Button } from "@/ui/Button";
+import { EmailInput } from "@/ui/ContactInputs";
 import { Field, FormError, Input, Select } from "@/ui/Field";
 import { ImageInput } from "@/ui/ImageInput";
 import { Modal } from "@/ui/Modal";
@@ -33,7 +34,7 @@ export function AddUserButton() {
             <Input name="name" required />
           </Field>
           <Field label="Email">
-            <Input name="email" type="email" required />
+            <EmailInput name="email" required />
           </Field>
           <Field label="Role">
             <Select name="role" defaultValue="limited">

@@ -2,6 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { authClient } from "@/lib/server/auth-client";
+import { isEmail } from "@/lib/validate";
 import { db } from "@/lib/server/db";
 import { fail, type ActionResult } from "@/lib/result";
 import { getViewer } from "./viewer";
@@ -39,7 +40,7 @@ export async function createFirstAdmin(_prev: unknown, form: FormData): Promise<
   const name = String(form.get("name") ?? "").trim();
   const email = String(form.get("email") ?? "").trim().toLowerCase();
   const password = String(form.get("password") ?? "");
-  if (!name || !email.includes("@")) return fail("Enter your name and email.");
+  if (!name || !isEmail(email)) return fail("Enter your name and a valid email, like name@example.com.");
   if (password.length < 10) return fail("Use a password of at least 10 characters.");
 
   const { data, error } = await db().auth.admin.createUser({ email, password, email_confirm: true });

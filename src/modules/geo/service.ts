@@ -1,5 +1,7 @@
 import "server-only";
+import { UserError } from "@/lib/result";
 import { db } from "@/lib/server/db";
+import { isZip } from "@/lib/validate";
 
 /** A US ZIP code's city, state and map point. */
 export type ZipPlace = { zip: string; city: string; state: string; latitude: number; longitude: number };
@@ -38,6 +40,15 @@ export async function lookupZip(zip: string): Promise<ZipPlace | null> {
     console.error("ZIP lookup failed", clean, err);
     return null;
   }
+}
+
+/** A typed-in ZIP: blank is fine, anything else must be a real US ZIP. */
+export async function checkZip(zip: string | null | undefined): Promise<string | null> {
+  const clean = (zip ?? "").trim();
+  if (!clean) return null;
+  if (!isZip(clean)) throw new UserError("Enter a 5-digit ZIP code.");
+  if (!(await lookupZip(clean))) throw new UserError("We couldn't find that ZIP code. Check it and try again.");
+  return clean;
 }
 
 type Point = { latitude: number; longitude: number };

@@ -5,6 +5,7 @@ import { useActionState, useState } from "react";
 import { JOB_TYPES, type JobType } from "@/lib/jobs";
 import { createLeadAction } from "@/modules/leads/actions";
 import { Button } from "@/ui/Button";
+import { EmailInput, PhoneInput, ZipInput } from "@/ui/ContactInputs";
 import { Field, FormError, Input, Select } from "@/ui/Field";
 import { Modal } from "@/ui/Modal";
 
@@ -30,7 +31,7 @@ export function AddLeadButton({ canSetPrice }: { canSetPrice: boolean }) {
             <Input name="name" required />
           </Field>
           <Field label="Phone" hint="If they're already in the CRM, the lead joins their profile">
-            <Input name="phone" type="tel" required />
+            <PhoneInput name="phone" required />
           </Field>
           <div className="sm:col-span-2">
             <Field label="Job">
@@ -53,7 +54,7 @@ export function AddLeadButton({ canSetPrice }: { canSetPrice: boolean }) {
             </Select>
           </Field>
           <Field label="Email">
-            <Input name="email" type="email" />
+            <EmailInput name="email" />
           </Field>
           <Field label="Street address">
             <Input name="address" />
@@ -66,7 +67,7 @@ export function AddLeadButton({ canSetPrice }: { canSetPrice: boolean }) {
               <Input name="state" maxLength={2} />
             </Field>
             <Field label="ZIP">
-              <Input name="zip" inputMode="numeric" maxLength={5} />
+              <ZipInput name="zip" />
             </Field>
           </div>
           <div className="sm:col-span-2">

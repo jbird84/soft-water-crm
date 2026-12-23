@@ -5,9 +5,11 @@ import { headers } from "next/headers";
 import { isJobType } from "@/lib/jobs";
 import { parseDollars } from "@/lib/money";
 import { attempt, UserError } from "@/lib/result";
+import { cleanEmail } from "@/lib/validate";
 import { addNote } from "../activity/service";
 import { can } from "../auth/permissions";
 import { authorize } from "../auth/viewer";
+import { checkZip } from "../geo/service";
 import * as payments from "../payments/service";
 import * as leads from "./service";
 
@@ -63,8 +65,12 @@ export async function createLeadAction(_prev: unknown, form: FormData) {
     const price = can(viewer, "money.view") && get("price") ? parseDollars(get("price")) : 0;
     if (price === null) throw new UserError("Enter the price like 2888 or 2,888.00.");
 
+    // Checked here, not in createLead, so a website order is never turned away over a typo.
+    const email = cleanEmail(get("email"));
+    const zip = await checkZip(get("zip"));
+
     const { leadId } = await leads.createLead({
-      contact: { name: get("name"), phone: get("phone"), email: get("email"), address: get("address"), city: get("city"), state: get("state"), zip: get("zip") },
+      contact: { name: get("name"), phone: get("phone"), email, address: get("address"), city: get("city"), state: get("state"), zip },
       title: get("title"),
       totalCents: price,
       jobType: isJobType(get("jobType")) ? (get("jobType") as leads.NewLead["jobType"]) : null,
