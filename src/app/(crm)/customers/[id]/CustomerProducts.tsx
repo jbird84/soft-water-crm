@@ -6,7 +6,7 @@ import { formatCents } from "@/lib/money";
 import { addCustomerProductAction, cancelCustomerProductAction } from "@/modules/customer-products/actions";
 import { Button } from "@/ui/Button";
 import { Field, FormError, Input, Select, Textarea } from "@/ui/Field";
-import { Modal } from "@/ui/Modal";
+import { Modal, type Resettable, withReset } from "@/ui/Modal";
 import { Badge } from "@/ui/Page";
 
 /** Browser-safe shape: price only when the viewer may see money. */
@@ -78,19 +78,18 @@ function CustomerProductRow({ item }: { item: CustomerProductItem }) {
   );
 }
 
-export function AddCustomerProductButton({
+export const AddCustomerProductButton = withReset(function AddCustomerProductButton({
   contactId,
   products,
-  defaultArrival,
-}: {
+  defaultArrival, reset }: {
   contactId: string;
   products: ProductOption[];
   defaultArrival: string;
-}) {
+} & Resettable) {
   const [open, setOpen] = useState(false);
   const [state, action, pending] = useActionState(async (prev: unknown, form: FormData) => {
     const result = await addCustomerProductAction(prev, form);
-    if (result.ok) setOpen(false);
+    if (result.ok) reset();
     return result;
   }, null);
 
@@ -99,7 +98,7 @@ export function AddCustomerProductButton({
       <Button size="sm" variant="secondary" onClick={() => setOpen(true)}>
         Add product
       </Button>
-      <Modal open={open} onClose={() => setOpen(false)} title="Add a product">
+      <Modal open={open} onClose={() => reset()} title="Add a product">
         {products.length === 0 ? (
           <p className="text-sm text-muted">There are no products turned on yet. Add one on the Products tab first.</p>
         ) : (
@@ -127,7 +126,7 @@ export function AddCustomerProductButton({
             </Field>
             <FormError message={state && !state.ok ? state.error : null} />
             <div className="flex justify-end gap-2">
-              <Button variant="secondary" onClick={() => setOpen(false)}>
+              <Button variant="secondary" onClick={() => reset()}>
                 Cancel
               </Button>
               <Button type="submit" disabled={pending}>
@@ -139,4 +138,5 @@ export function AddCustomerProductButton({
       </Modal>
     </>
   );
-}
+});
+

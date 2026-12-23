@@ -90,7 +90,7 @@ export function MoneyPanel({ lead, canRecord }: { lead: LeadView; canRecord: boo
         <FormError message={error} />
       </div>
 
-      <ManualPaymentModal leadId={lead.id} open={cashOpen} onClose={() => setCashOpen(false)} />
+      {cashOpen && <ManualPaymentModal leadId={lead.id} open onClose={() => setCashOpen(false)} />}
     </Card>
   );
 }

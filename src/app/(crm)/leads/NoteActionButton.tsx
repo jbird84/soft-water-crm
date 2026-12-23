@@ -4,33 +4,29 @@ import { useState, useTransition } from "react";
 import type { ActionResult } from "@/lib/result";
 import { Button } from "@/ui/Button";
 import { Field, FormError, Textarea } from "@/ui/Field";
-import { Modal } from "@/ui/Modal";
+import { Modal, type Resettable, withReset } from "@/ui/Modal";
 
 /** A button that won't act until a note is written (Follow-ups, Complete Job). */
-export function NoteActionButton({
+export const NoteActionButton = withReset(function NoteActionButton({
   label,
   title,
   prompt,
   confirmLabel,
   variant,
-  onConfirm,
-}: {
+  onConfirm, reset }: {
   label: string;
   title: string;
   prompt: string;
   confirmLabel: string;
   variant: "primary" | "secondary";
   onConfirm: (note: string) => Promise<ActionResult>;
-}) {
+} & Resettable) {
   const [open, setOpen] = useState(false);
   const [note, setNote] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
-  const close = () => {
-    setOpen(false);
-    setError(null);
-  };
+  const close = reset;
 
   return (
     <>
@@ -68,4 +64,5 @@ export function NoteActionButton({
       </Modal>
     </>
   );
-}
+});
+

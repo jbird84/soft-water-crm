@@ -14,20 +14,20 @@ import { Button } from "@/ui/Button";
 import { EmailInput } from "@/ui/ContactInputs";
 import { Field, FormError, Input, Select } from "@/ui/Field";
 import { ImageInput } from "@/ui/ImageInput";
-import { Modal } from "@/ui/Modal";
+import { Modal, type Resettable, withReset } from "@/ui/Modal";
 
-export function AddUserButton() {
+export const AddUserButton = withReset(function AddUserButton({ reset }: Resettable) {
   const [open, setOpen] = useState(false);
   const [state, action, pending] = useActionState(async (prev: unknown, form: FormData) => {
     const result = await createUserAction(prev, form);
-    if (result.ok) setOpen(false);
+    if (result.ok) reset();
     return result;
   }, null);
 
   return (
     <>
       <Button onClick={() => setOpen(true)}>Add user</Button>
-      <Modal open={open} onClose={() => setOpen(false)} title="Add a user">
+      <Modal open={open} onClose={() => reset()} title="Add a user">
         <form action={action} className="space-y-4">
           <ImageInput name="New user" kind="person" />
           <Field label="Name">
@@ -47,7 +47,7 @@ export function AddUserButton() {
           </Field>
           <FormError message={state && !state.ok ? state.error : null} />
           <div className="flex justify-end gap-2">
-            <Button variant="secondary" onClick={() => setOpen(false)}>
+            <Button variant="secondary" onClick={() => reset()}>
               Cancel
             </Button>
             <Button type="submit" disabled={pending}>
@@ -58,7 +58,8 @@ export function AddUserButton() {
       </Modal>
     </>
   );
-}
+});
+
 
 export function UserRowActions({ user }: { user: CrmUser }) {
   const [pending, startTransition] = useTransition();
@@ -107,7 +108,7 @@ export function UserRowActions({ user }: { user: CrmUser }) {
       </Button>
       {error && <p className="w-full text-sm text-danger">{error}</p>}
 
-      <ResetPasswordModal user={user} open={resetOpen} onClose={() => setResetOpen(false)} />
+      {resetOpen && <ResetPasswordModal user={user} open onClose={() => setResetOpen(false)} />}
     </div>
   );
 }
@@ -150,11 +151,11 @@ function ResetPasswordModal({ user, open, onClose }: { user: CrmUser; open: bool
 }
 
 /** Change a user's photo: anyone their own, admins anyone's. */
-export function UserPhotoButton({ user }: { user: Pick<CrmUser, "id" | "name" | "imagePath"> }) {
+export const UserPhotoButton = withReset(function UserPhotoButton({ user, reset }: { user: Pick<CrmUser, "id" | "name" | "imagePath"> } & Resettable) {
   const [open, setOpen] = useState(false);
   const [state, action, pending] = useActionState(async (prev: unknown, form: FormData) => {
     const result = await setUserPhotoAction(prev, form);
-    if (result.ok) setOpen(false);
+    if (result.ok) reset();
     return result;
   }, null);
 
@@ -163,13 +164,13 @@ export function UserPhotoButton({ user }: { user: Pick<CrmUser, "id" | "name" | 
       <Button size="sm" variant="secondary" onClick={() => setOpen(true)}>
         Photo
       </Button>
-      <Modal open={open} onClose={() => setOpen(false)} title={`Photo for ${user.name}`}>
+      <Modal open={open} onClose={() => reset()} title={`Photo for ${user.name}`}>
         <form action={action} className="space-y-4">
           <input type="hidden" name="id" value={user.id} />
           <ImageInput path={user.imagePath} name={user.name} kind="person" />
           <FormError message={state && !state.ok ? state.error : null} />
           <div className="flex justify-end gap-2">
-            <Button variant="secondary" onClick={() => setOpen(false)}>
+            <Button variant="secondary" onClick={() => reset()}>
               Cancel
             </Button>
             <Button type="submit" disabled={pending}>
@@ -180,4 +181,5 @@ export function UserPhotoButton({ user }: { user: Pick<CrmUser, "id" | "name" | 
       </Modal>
     </>
   );
-}
+});
+

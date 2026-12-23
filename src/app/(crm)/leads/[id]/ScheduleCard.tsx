@@ -6,23 +6,22 @@ import { formatWindow, INSTALL_WINDOW_HOURS, timeInputValue } from "@/lib/jobs";
 import { scheduleLeadAction } from "@/modules/leads/actions";
 import { Button } from "@/ui/Button";
 import { Field, FormError, Input, Textarea } from "@/ui/Field";
-import { Modal } from "@/ui/Modal";
+import { Modal, type Resettable, withReset } from "@/ui/Modal";
 import { Card, CardHeader } from "@/ui/Page";
 
 /** When the install happens: a date and the start of a 4-hour window. Changing it needs a reason. */
-export function ScheduleCard({
+export const ScheduleCard = withReset(function ScheduleCard({
   leadId,
   installDate,
   installTime,
   contractorName,
-  ended,
-}: {
+  ended, reset }: {
   leadId: string;
   installDate: string | null;
   installTime: string | null;
   contractorName: string | null;
   ended: boolean;
-}) {
+} & Resettable) {
   const [open, setOpen] = useState(false);
   const [date, setDate] = useState(installDate ?? "");
   const [time, setTime] = useState(timeInputValue(installTime) || "09:00");
@@ -55,7 +54,7 @@ export function ScheduleCard({
         )}
       </div>
 
-      <Modal open={open} onClose={() => setOpen(false)} title={moving ? "Reschedule the install" : "Schedule the install"}>
+      <Modal open={open} onClose={() => reset()} title={moving ? "Reschedule the install" : "Schedule the install"}>
         <form
           className="space-y-4"
           onSubmit={(e) => {
@@ -63,7 +62,7 @@ export function ScheduleCard({
             startTransition(async () => {
               const result = await scheduleLeadAction(leadId, date, time, reason);
               if (result.ok) {
-                setOpen(false);
+                reset();
                 setReason("");
               }
               setError(result.ok ? null : result.error);
@@ -88,7 +87,7 @@ export function ScheduleCard({
           </p>
           <FormError message={error} />
           <div className="flex justify-end gap-2">
-            <Button variant="secondary" onClick={() => setOpen(false)}>
+            <Button variant="secondary" onClick={() => reset()}>
               Cancel
             </Button>
             <Button type="submit" disabled={pending}>
@@ -99,4 +98,5 @@ export function ScheduleCard({
       </Modal>
     </Card>
   );
-}
+});
+

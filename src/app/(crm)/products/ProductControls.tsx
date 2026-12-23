@@ -6,25 +6,24 @@ import type { Billing, Product } from "@/modules/products/service";
 import { Button } from "@/ui/Button";
 import { Field, FormError, Input, Select, Textarea } from "@/ui/Field";
 import { ImageInput } from "@/ui/ImageInput";
-import { Modal } from "@/ui/Modal";
+import { Modal, type Resettable, withReset } from "@/ui/Modal";
 
 /** "Add product" when no product is given, otherwise "Edit". */
-export function ProductButton({
+export const ProductButton = withReset(function ProductButton({
   product,
   canEditPrice,
-  canDelete,
-}: {
+  canDelete, reset }: {
   product?: Product;
   canEditPrice: boolean;
   canDelete: boolean;
-}) {
+} & Resettable) {
   const [open, setOpen] = useState(false);
   const [billing, setBilling] = useState<Billing>(product?.billing ?? "one_time");
   const [deleting, startDelete] = useTransition();
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [state, action, pending] = useActionState(async (prev: unknown, form: FormData) => {
     const result = await (product ? updateProductAction : addProductAction)(prev, form);
-    if (result.ok) setOpen(false);
+    if (result.ok) reset();
     return result;
   }, null);
   const priceLocked = Boolean(product) && !canEditPrice;
@@ -34,7 +33,7 @@ export function ProductButton({
       <Button size={product ? "sm" : "md"} variant={product ? "secondary" : "primary"} onClick={() => setOpen(true)}>
         {product ? "Edit" : "Add product"}
       </Button>
-      <Modal open={open} onClose={() => setOpen(false)} title={product ? `Edit ${product.name}` : "Add a product"}>
+      <Modal open={open} onClose={() => reset()} title={product ? `Edit ${product.name}` : "Add a product"}>
         <form action={action} className="space-y-4">
           {product && <input type="hidden" name="id" value={product.id} />}
           <ImageInput path={product?.imagePath} name={product?.name ?? "Product"} kind="product" />
@@ -89,7 +88,7 @@ export function ProductButton({
                   if (!confirm(`Delete ${product.name}?`)) return;
                   startDelete(async () => {
                     const result = await deleteProductAction(product.id);
-                    if (result.ok) setOpen(false);
+                    if (result.ok) reset();
                     else setDeleteError(result.error);
                   });
                 }}
@@ -100,7 +99,7 @@ export function ProductButton({
               <span />
             )}
             <div className="flex gap-2">
-              <Button variant="secondary" onClick={() => setOpen(false)}>
+              <Button variant="secondary" onClick={() => reset()}>
                 Cancel
               </Button>
               <Button type="submit" disabled={pending}>
@@ -112,4 +111,5 @@ export function ProductButton({
       </Modal>
     </>
   );
-}
+});
+

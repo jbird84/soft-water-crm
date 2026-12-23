@@ -15,16 +15,16 @@ import { Button } from "@/ui/Button";
 import { EmailInput, PhoneInput, ZipInput } from "@/ui/ContactInputs";
 import { Field, FormError, Input } from "@/ui/Field";
 import { ImageInput } from "@/ui/ImageInput";
-import { Modal } from "@/ui/Modal";
+import { Modal, type Resettable, withReset } from "@/ui/Modal";
 
 /** "Add contractor" when no contractor is given, otherwise "Edit". */
-export function ContractorButton({ contractor }: { contractor?: Contractor }) {
+export const ContractorButton = withReset(function ContractorButton({ contractor, reset }: { contractor?: Contractor } & Resettable) {
   const [open, setOpen] = useState(false);
   const [deleting, startDelete] = useTransition();
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [state, action, pending] = useActionState(async (prev: unknown, form: FormData) => {
     const result = await (contractor ? updateContractorAction : addContractorAction)(prev, form);
-    if (result.ok) setOpen(false);
+    if (result.ok) reset();
     return result;
   }, null);
 
@@ -33,7 +33,7 @@ export function ContractorButton({ contractor }: { contractor?: Contractor }) {
       <Button size={contractor ? "sm" : "md"} variant={contractor ? "secondary" : "primary"} onClick={() => setOpen(true)}>
         {contractor ? "Edit" : "Add contractor"}
       </Button>
-      <Modal open={open} onClose={() => setOpen(false)} title={contractor ? `Edit ${contractor.name}` : "Add a contractor"}>
+      <Modal open={open} onClose={() => reset()} title={contractor ? `Edit ${contractor.name}` : "Add a contractor"}>
         <form action={action} className="space-y-4">
           {contractor && <input type="hidden" name="id" value={contractor.id} />}
           <ImageInput path={contractor?.imagePath} name={contractor?.name ?? "Contractor"} kind="person" />
@@ -75,7 +75,7 @@ export function ContractorButton({ contractor }: { contractor?: Contractor }) {
                   if (!confirm(`Delete ${contractor.name}? Their jobs stay, just unassigned.`)) return;
                   startDelete(async () => {
                     const result = await deleteContractorAction(contractor.id);
-                    if (result.ok) setOpen(false);
+                    if (result.ok) reset();
                     else setDeleteError(result.error);
                   });
                 }}
@@ -86,7 +86,7 @@ export function ContractorButton({ contractor }: { contractor?: Contractor }) {
               <span />
             )}
             <div className="flex gap-2">
-              <Button variant="secondary" onClick={() => setOpen(false)}>
+              <Button variant="secondary" onClick={() => reset()}>
                 Cancel
               </Button>
               <Button type="submit" disabled={pending}>
@@ -98,7 +98,8 @@ export function ContractorButton({ contractor }: { contractor?: Contractor }) {
       </Modal>
     </>
   );
-}
+});
+
 
 const WORDS = ["Blue", "River", "Salt", "Stone", "Maple", "Cedar", "Rain", "Pine", "Lake", "Clear", "Spring", "Valley", "Brook", "Ridge"];
 
@@ -110,7 +111,7 @@ function readablePassword() {
 }
 
 /** Contractor app sign-in: set or reset the password, send the setup email, or turn it off. */
-export function AppAccessButton({ contractor }: { contractor: Contractor }) {
+export const AppAccessButton = withReset(function AppAccessButton({ contractor, reset }: { contractor: Contractor } & Resettable) {
   const [open, setOpen] = useState(false);
   const [password, setPassword] = useState("");
   const [sendInvite, setSendInvite] = useState(!contractor.appAccess);
@@ -129,7 +130,7 @@ export function AppAccessButton({ contractor }: { contractor: Contractor }) {
       <Button size="sm" variant="secondary" onClick={() => (setMessage(null), setOpen(true))}>
         App access
       </Button>
-      <Modal open={open} onClose={() => setOpen(false)} title={`${contractor.name}: job app`}>
+      <Modal open={open} onClose={() => reset()} title={`${contractor.name}: job app`}>
         {!contractor.email ? (
           <p className="text-sm text-body">Add their email first (Edit). It&apos;s what they sign in with.</p>
         ) : (
@@ -202,4 +203,5 @@ export function AppAccessButton({ contractor }: { contractor: Contractor }) {
       </Modal>
     </>
   );
-}
+});
+
