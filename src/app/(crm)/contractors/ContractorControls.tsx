@@ -22,9 +22,13 @@ export const ContractorButton = withReset(function ContractorButton({ contractor
   const [open, setOpen] = useState(false);
   const [deleting, startDelete] = useTransition();
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [appPassword, setAppPassword] = useState("");
   const [state, action, pending] = useActionState(async (prev: unknown, form: FormData) => {
     const result = await (contractor ? updateContractorAction : addContractorAction)(prev, form);
-    if (result.ok) reset();
+    if (result.ok) {
+      if (typeof result.data === "string") alert(result.data);
+      reset();
+    }
     return result;
   }, null);
 
@@ -58,6 +62,24 @@ export const ContractorButton = withReset(function ContractorButton({ contractor
             <input type="checkbox" name="wellInstalls" defaultChecked={contractor?.wellInstalls} className="size-4 accent-brand-strong" />
             Does well water softener installs
           </label>
+          {!contractor && (
+            <div className="space-y-3 rounded-xl border border-border p-4">
+              <Field label="Job app password" hint="Optional. Lets them sign in to the job app with their email. It's not put in the email, so tell them yourself.">
+                <div className="flex gap-2">
+                  <Input name="appPassword" value={appPassword} onChange={(e) => setAppPassword(e.target.value)} minLength={8} autoComplete="off" />
+                  <Button variant="secondary" onClick={() => setAppPassword(readablePassword())}>
+                    Make one
+                  </Button>
+                </div>
+              </Field>
+              {appPassword && (
+                <label className="flex items-center gap-2 text-sm text-ink">
+                  <input type="checkbox" name="sendInvite" defaultChecked className="size-4 accent-brand-strong" />
+                  Email them the app link and home-screen setup steps
+                </label>
+              )}
+            </div>
+          )}
           {contractor && (
             <label className="flex items-center gap-2 text-sm text-ink">
               <input type="checkbox" name="active" defaultChecked={contractor.active} className="size-4 accent-brand-strong" />

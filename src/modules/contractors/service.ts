@@ -145,8 +145,11 @@ async function clean(input: ContractorInput) {
 }
 
 /** image: the new photo's path, null to remove it, undefined to leave it. */
-export async function addContractor(input: ContractorInput, image?: string | null) {
-  unwrap(await db().from("contractors").insert({ ...(await clean(input)), image_path: image ?? null }));
+export async function addContractor(input: ContractorInput, image?: string | null): Promise<string> {
+  const row = unwrap(await db().from("contractors").insert({ ...(await clean(input)), image_path: image ?? null }).select("id").single()) as {
+    id: string;
+  };
+  return row.id;
 }
 
 export async function updateContractor(id: string, input: ContractorInput & { active: boolean }, image?: string | null) {

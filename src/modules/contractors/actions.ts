@@ -16,12 +16,41 @@ const fields = (form: FormData): contractors.ContractorInput => ({
   wellInstalls: form.get("wellInstalls") === "on",
 });
 
+/**
+ * Adds a contractor, and with a job app password, their app sign-in too.
+ * Returns a warning when they were added but the setup email didn't go out.
+ */
 export async function addContractorAction(_prev: unknown, form: FormData) {
-  return attempt(async () => {
+  return attempt(async (): Promise<string | null> => {
     await authorize("contractors.manage");
     const input = fields(form);
-    await contractors.addContractor(input, await imageFromForm(form, "contractors"));
+    const password = String(form.get("appPassword") ?? "");
+    if (password) {
+      if (!input.email.trim()) throw new UserError("Add their email. It's what they sign in to the job app with.");
+      if (password.length < contractors.MIN_PASSWORD) throw new UserError(`Use a job app password of at least ${contractors.MIN_PASSWORD} characters.`);
+    }
+
+    const image = await imageFromForm(form, "contractors");
+    const id = await contractors.addContractor(input, image);
+    if (password) {
+      try {
+        await contractors.setAppPassword(id, password);
+      } catch (err) {
+        // All or nothing, so saving again doesn't add them twice.
+        await deleteImage(await contractors.deleteContractor(id));
+        throw err;
+      }
+    }
     revalidatePath("/", "layout");
+
+    if (password && form.get("sendInvite") === "on") {
+      try {
+        await inviteOrExplain(id);
+      } catch {
+        return "They were added, but the setup email didn't go out. Use App access → Send setup email again.";
+      }
+    }
+    return null;
   });
 }
 
