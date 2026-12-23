@@ -39,7 +39,7 @@ export async function pushToContractor(contractorId: string, message: PushMessag
     await db().from("push_subscriptions").select("endpoint, p256dh, auth").eq("contractor_id", contractorId),
   ) as { endpoint: string; p256dh: string; auth: string }[];
 
-  const payload = JSON.stringify({ ...message, url: message.url ?? "/crew" });
+  const payload = JSON.stringify({ ...message, url: message.url ?? "/" });
   const results = await Promise.all(
     subs.map(async (s) => {
       try {

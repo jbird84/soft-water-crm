@@ -52,7 +52,7 @@ export function CrewApp() {
 
   const signOutHere = useCallback(() => {
     // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- full reload: a fresh sign-in
-    window.location.href = "/crew/login";
+    window.location.href = "/login";
   }, []);
 
   const refresh = useCallback(async () => {
@@ -118,14 +118,14 @@ export function CrewApp() {
   useEffect(() => {
     if (!("serviceWorker" in navigator)) return;
     navigator.serviceWorker
-      .register("/crew/sw.js", { scope: "/crew" })
+      .register("/sw.js", { scope: "/" })
       .then(() => navigator.serviceWorker.ready)
       .then((reg) => {
         const files = performance
           .getEntriesByType("resource")
           .map((e) => e.name)
           .filter((u) => new URL(u).pathname.startsWith("/_next/static/"));
-        reg.active?.postMessage({ cacheUrls: ["/crew", ...files] });
+        reg.active?.postMessage({ cacheUrls: ["/", ...files] });
       })
       .catch(() => {});
   }, []);

@@ -8,7 +8,7 @@ import { pushToContractor } from "./push";
 
 /** Where contractors open the app. */
 export function crewUrl(): string {
-  return (optionalEnv("CREW_URL") ?? "https://crm.letsgoh2o.com/crew").replace(/\/$/, "");
+  return (optionalEnv("CREW_URL") ?? "https://crew.letsgoh2o.com").replace(/\/$/, "");
 }
 
 /** What a contractor is told about a job: no money, ever. */
@@ -72,7 +72,7 @@ export async function notifyContractor(contractorId: string, job: JobSnapshot, c
 
     const path = change === "removed" ? "" : `?job=${job.leadId}`;
     const url = crewUrl() + path;
-    await pushToContractor(contractorId, { ...message, url: `/crew${path}` });
+    await pushToContractor(contractorId, { ...message, url: `/${path}` });
 
     if (contractor.email && emailReady()) {
       const first = contractor.name.split(" ")[0];

@@ -23,7 +23,7 @@ async function currentPushState(): Promise<PushState> {
     return isIphone() && !isInstalled() ? "needs-home-screen" : "unsupported";
   }
   if (Notification.permission === "denied") return "blocked";
-  const reg = await navigator.serviceWorker.getRegistration("/crew/");
+  const reg = await navigator.serviceWorker.getRegistration("/");
   const sub = await reg?.pushManager.getSubscription();
   return sub ? "on" : "off";
 }
@@ -56,7 +56,7 @@ export function SettingsScreen({ data, pending }: { data: AppData; pending: numb
   };
 
   const turnOff = async () => {
-    const reg = await navigator.serviceWorker.getRegistration("/crew/");
+    const reg = await navigator.serviceWorker.getRegistration("/");
     const sub = await reg?.pushManager.getSubscription();
     if (sub) {
       await fetch("/api/crew/push", { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify(sub) }).catch(() => {});
@@ -124,7 +124,7 @@ export function SettingsScreen({ data, pending }: { data: AppData; pending: numb
               localStorage.removeItem("crew:data");
             } catch {}
             // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- full reload: a fresh sign-in
-            window.location.href = "/crew/login";
+            window.location.href = "/login";
           }}
           className="w-full rounded-2xl border-2 border-border-strong py-4 text-lg font-semibold text-ink"
         >

@@ -5,15 +5,15 @@
  *
  * Bump VERSION to drop old cached files.
  */
-const VERSION = "v1";
+const VERSION = "v2";
 const CACHE = `crew-${VERSION}`;
-const SHELL = "/crew";
+const SHELL = "/";
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
     caches
       .open(CACHE)
-      .then((cache) => cache.addAll(["/crew/manifest.webmanifest", "/crew/icon-192.png"]))
+      .then((cache) => cache.addAll(["/manifest.webmanifest", "/icon-192.png"]))
       .catch(() => {})
       .then(() => self.skipWaiting()),
   );
@@ -56,7 +56,7 @@ self.addEventListener("fetch", (event) => {
   if (url.origin !== self.location.origin || url.pathname.startsWith("/api/")) return;
 
   // The app page: newest when online, the saved copy when not.
-  if (req.mode === "navigate" && url.pathname.startsWith("/crew")) {
+  if (req.mode === "navigate") {
     event.respondWith(
       fetch(req)
         .then((res) => {
@@ -72,7 +72,7 @@ self.addEventListener("fetch", (event) => {
   }
 
   // Next's built files never change once built; the icons barely do.
-  if (url.pathname.startsWith("/_next/static/") || url.pathname.startsWith("/crew/icon") || url.pathname === "/crew/manifest.webmanifest") {
+  if (url.pathname.startsWith("/_next/static/") || url.pathname.startsWith("/icon-") || url.pathname === "/manifest.webmanifest") {
     event.respondWith(
       caches.match(req).then(
         (hit) =>
@@ -90,15 +90,15 @@ self.addEventListener("fetch", (event) => {
 });
 
 self.addEventListener("push", (event) => {
-  let msg = { title: "Soft Water Pros", body: "", url: "/crew" };
+  let msg = { title: "Soft Water Pros", body: "", url: "/" };
   try {
     msg = { ...msg, ...event.data.json() };
   } catch {}
   event.waitUntil(
     self.registration.showNotification(msg.title, {
       body: msg.body,
-      icon: "/crew/icon-192.png",
-      badge: "/crew/icon-192.png",
+      icon: "/icon-192.png",
+      badge: "/icon-192.png",
       data: { url: msg.url },
     }),
   );
@@ -106,10 +106,10 @@ self.addEventListener("push", (event) => {
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  const url = (event.notification.data && event.notification.data.url) || "/crew";
+  const url = (event.notification.data && event.notification.data.url) || "/";
   event.waitUntil(
     self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) => {
-      const open = list.find((c) => new URL(c.url).pathname.startsWith("/crew"));
+      const open = list[0];
       if (open) {
         open.postMessage({ open: url });
         return open.focus();

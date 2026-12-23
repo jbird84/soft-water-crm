@@ -29,7 +29,7 @@ export function CrewLogin() {
               });
               if (res.ok) {
                 // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- full reload: a fresh sign-in
-                window.location.href = "/crew";
+                window.location.href = "/";
                 return;
               }
               const body = (await res.json().catch(() => ({}))) as { error?: string };

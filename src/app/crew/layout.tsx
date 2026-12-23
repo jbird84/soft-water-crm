@@ -3,9 +3,9 @@ import type { Metadata, Viewport } from "next";
 /** The contractor app: a phone web app contractors add to their home screen. */
 export const metadata: Metadata = {
   title: { default: "Soft Water Pros", template: "%s · Soft Water Pros" },
-  manifest: "/crew/manifest.webmanifest",
+  manifest: "/manifest.webmanifest",
   appleWebApp: { capable: true, title: "Soft Water Pros", statusBarStyle: "default" },
-  icons: { icon: "/crew/icon-192.png", apple: "/crew/icon-180.png" },
+  icons: { icon: "/icon-192.png", apple: "/icon-180.png" },
 };
 
 export const viewport: Viewport = {
