@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { formatDateTime, formatLongDate } from "@/lib/dates";
+import { formatDateTime, formatLongDate, todayIn } from "@/lib/dates";
 import { formatPhone } from "@/lib/phone";
 import { listForLead } from "@/modules/activity/service";
 import { can } from "@/modules/auth/permissions";
@@ -11,8 +11,10 @@ import { listContractorNotes, listJobPhotos } from "@/modules/crew/service";
 import { getLead } from "@/modules/leads/service";
 import { listStages } from "@/modules/pipeline/service";
 import { getSettings } from "@/modules/settings/service";
+import { listTasks } from "@/modules/tasks/service";
 import { Badge, Card, CardHeader, PageHeader } from "@/ui/Page";
 import { JobProgress } from "../../JobProgress";
+import { AddTaskButton, TaskList } from "../../tasks/TaskControls";
 import { Timeline } from "../../Timeline";
 import { LeadActions } from "./LeadActions";
 import { LeadDetailsForm } from "./LeadDetailsForm";
@@ -29,13 +31,14 @@ export default async function LeadPage({ params }: PageProps<"/leads/[id]">) {
   const lead = await getLead(id, viewer);
   if (!lead) notFound();
 
-  const [stages, coverage, activity, photos, notes, settings] = await Promise.all([
+  const [stages, coverage, activity, photos, notes, settings, tasks] = await Promise.all([
     listStages(),
     contractorsForJob({ zip: lead.contact.zip, wellWater: lead.wellWater }),
     listForLead(id),
     listJobPhotos(id),
     listContractorNotes(lead.contactId),
     getSettings(),
+    listTasks(viewer, { leadId: id }),
   ]);
   const jobNotes = notes.filter((n) => n.leadId === id);
   const showProgress = Boolean(lead.contractor || lead.arrivedAt || photos.length || jobNotes.length);
@@ -113,6 +116,14 @@ export default async function LeadPage({ params }: PageProps<"/leads/[id]">) {
           {showProgress && (
             <JobProgress arrivedAt={lead.arrivedAt} endedAt={lead.endedAt} photos={photos} notes={jobNotes} timeZone={settings.time_zone} />
           )}
+
+          <Card>
+            <CardHeader
+              title={`Tasks (${tasks.filter((t) => !t.completedAt).length})`}
+              actions={<AddTaskButton preset={{ contact: { id: lead.contactId, name: lead.contact.name }, lead: { id: lead.id, title: lead.title } }} />}
+            />
+            <TaskList tasks={tasks} today={todayIn(settings.time_zone)} showCustomer={false} />
+          </Card>
 
           <Card>
             <CardHeader title="Notes and history" />

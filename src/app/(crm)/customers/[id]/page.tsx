@@ -14,7 +14,9 @@ import { listLeadsForContact } from "@/modules/leads/service";
 import { listPaymentsForContact, PAYMENT_KIND_LABELS } from "@/modules/payments/service";
 import { billingLabel, listProducts } from "@/modules/products/service";
 import { getSettings } from "@/modules/settings/service";
+import { listTasks } from "@/modules/tasks/service";
 import { Badge, Card, CardHeader, PageHeader } from "@/ui/Page";
+import { AddTaskButton, TaskList } from "../../tasks/TaskControls";
 import { Timeline } from "../../Timeline";
 import { ContactForm } from "./ContactForm";
 import { AddCustomerProductButton, CustomerProductList } from "./CustomerProducts";
@@ -34,7 +36,7 @@ export default async function CustomerPage({ params }: PageProps<"/customers/[id
   if (!contact) notFound();
 
   const showMoney = can(viewer, "money.view");
-  const [leads, activity, payments, customerProducts, products, settings, contractorNotes] = await Promise.all([
+  const [leads, activity, payments, customerProducts, products, settings, contractorNotes, tasks] = await Promise.all([
     listLeadsForContact(id, viewer),
     listForContact(id),
     showMoney ? listPaymentsForContact(id) : Promise.resolve([]),
@@ -42,6 +44,7 @@ export default async function CustomerPage({ params }: PageProps<"/customers/[id
     listProducts(),
     getSettings(),
     listContractorNotes(id),
+    listTasks(viewer, { contactId: id }),
   ]);
   const today = todayIn(settings.time_zone);
   const productItems = customerProducts.map((p) => ({
@@ -95,6 +98,14 @@ export default async function CustomerPage({ params }: PageProps<"/customers/[id
                 </li>
               ))}
             </ul>
+          </Card>
+
+          <Card>
+            <CardHeader
+              title={`Tasks (${tasks.filter((t) => !t.completedAt).length})`}
+              actions={<AddTaskButton preset={{ contact: { id, name: contact.name } }} />}
+            />
+            <TaskList tasks={tasks} today={today} showCustomer={false} />
           </Card>
 
           <Card>

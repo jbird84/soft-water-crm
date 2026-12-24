@@ -1,9 +1,9 @@
 import "server-only";
 import { db, unwrap } from "@/lib/server/db";
 import { UserError } from "@/lib/result";
+import { cleanEmail } from "@/lib/validate";
 import type { Role } from "../auth/permissions";
 import type { Viewer } from "../auth/viewer";
-import { cleanEmail } from "@/lib/validate";
 
 export type CrmUser = {
   id: string;

@@ -104,4 +104,13 @@ check("retry is harmless", (await endJob(crew.id)).r === false);
 const ended = await one("select s.system_key, l.ended_by, l.arrived_at from leads l join pipeline_stages s on s.id=l.stage_id where l.id=$1", [job.id]);
 check("moved to Installed", ended.system_key === "installed" && ended.ended_by === crew.id && ended.arrived_at);
 check("logged once", (await one("select count(*)::int as n from activity where lead_id=$1 and kind='job'", [job.id])).n === 1);
+// Tasks
+const salt = await one("insert into products (name, price_cents) values ('Salt',1500) returning id");
+const task = await one("insert into tasks (due_date, note, contact_id, lead_id) values ('2027-01-05','Call about salt',$1,$2) returning id", [contact.id, job.id]);
+await db.query("insert into task_products (task_id, product_id) values ($1,$2)", [task.id, salt.id]);
+check("blank task note refused", await fails(() => db.query("insert into tasks (due_date, note) values ('2027-01-05','  ')"), "check"));
+await db.query("delete from leads where id=$1", [job.id]);
+check("task outlives its job", (await one("select lead_id from tasks where id=$1", [task.id])).lead_id === null);
+await db.query("delete from tasks where id=$1", [task.id]);
+check("its products go with it", (await one("select count(*)::int as n from task_products")).n === 0);
 console.log("all good");

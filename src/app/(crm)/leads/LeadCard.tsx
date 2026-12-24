@@ -8,6 +8,7 @@ import { formatPhone } from "@/lib/phone";
 import { completeLeadAction, moveToFollowUpAction } from "@/modules/leads/actions";
 import type { LeadView } from "@/modules/leads/types";
 import type { Stage } from "@/modules/pipeline/service";
+import { AddTaskButton } from "../tasks/TaskControls";
 import { NoteActionButton } from "./NoteActionButton";
 
 export function LeadCard({ lead, stage, dragging = false }: { lead: LeadView; stage?: Stage; dragging?: boolean }) {
@@ -74,6 +75,10 @@ export function LeadCard({ lead, stage, dragging = false }: { lead: LeadView; st
             confirmLabel="Move to Follow-ups"
             variant="secondary"
             onConfirm={(note) => moveToFollowUpAction(lead.id, note)}
+          />
+          <AddTaskButton
+            preset={{ contact: { id: lead.contactId, name: lead.contact.name }, lead: { id: lead.id, title: lead.title } }}
+            fullWidth
           />
         </div>
       )}

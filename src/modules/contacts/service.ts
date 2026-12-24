@@ -160,3 +160,17 @@ export async function listCustomers(search: string): Promise<Contact[]> {
   const rows = unwrap(await query.order("customer_since", { ascending: false }).limit(200)) as ContactRow[];
   return rows.map(toContact);
 }
+
+/** Anyone in the CRM (not just customers), for picking who something is about. */
+export async function searchContacts(search: string): Promise<{ id: string; name: string; phone: string }[]> {
+  const term = search.trim().replace(/[%,()]/g, "");
+  if (term.length < 2) return [];
+  const digits = term.replace(/\D/g, "");
+  const filters = [`first_name.ilike.%${term}%`, `last_name.ilike.%${term}%`, `email.ilike.%${term}%`];
+  if (digits.length >= 3) filters.push(`phone.like.%${digits}%`);
+  // "Jane Smith" matches on first and last name together.
+  const [first, last] = term.split(/\s+/);
+  if (last) filters.push(`and(first_name.ilike.${first}%,last_name.ilike.${last}%)`);
+  const rows = unwrap(await db().from("contacts").select("*").or(filters.join(",")).order("first_name").limit(8)) as ContactRow[];
+  return rows.map(toContact).map((c) => ({ id: c.id, name: c.name, phone: c.phone }));
+}

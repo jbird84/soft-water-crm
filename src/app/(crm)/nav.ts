@@ -3,6 +3,7 @@ export const NAV_ITEMS = [
   { href: "/overview", label: "Overview" },
   { href: "/leads", label: "Leads" },
   { href: "/follow-ups", label: "Follow-ups" },
+  { href: "/tasks", label: "Tasks" },
   { href: "/customers", label: "Customers" },
   { href: "/products", label: "Products" },
   { href: "/contractors", label: "Contractors" },
