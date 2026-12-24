@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { todayIn } from "@/lib/dates";
+import { useChanges } from "@/lib/useChanges";
 import type { CrewData, CrewJob } from "@/modules/crew/service";
 import { JobDetail, JobList } from "./JobsScreen";
 import { addOp, listOps, removeOp, sendOp, type Op } from "./outbox";
@@ -153,7 +154,10 @@ export function CrewApp() {
     };
   }, [refresh, flush]);
 
-  // A notification tapped while the app is open
+  // The office changed something (a new job, a new time): show it.
+  useChanges(refresh, 15_000);
+
+  // A notification tapped, or one arriving, while the app is open
   useEffect(() => {
     const onMessage = (e: MessageEvent) => {
       const url = (e.data as { open?: string })?.open;

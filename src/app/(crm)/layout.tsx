@@ -5,6 +5,7 @@ import { signOut } from "@/modules/auth/actions";
 import { ROLE_LABELS } from "@/modules/auth/permissions";
 import { requireViewer } from "@/modules/auth/viewer";
 import { Avatar } from "@/ui/Avatar";
+import { LiveRefresh } from "./LiveRefresh";
 import { NavLinks, NavList } from "./NavLinks";
 
 export default function CrmLayout({ children }: LayoutProps<"/">) {
@@ -27,6 +28,7 @@ export default function CrmLayout({ children }: LayoutProps<"/">) {
       </aside>
 
       <main className="min-w-0 flex-1 px-4 py-6 sm:px-8 lg:py-8">{children}</main>
+      <LiveRefresh />
     </div>
   );
 }

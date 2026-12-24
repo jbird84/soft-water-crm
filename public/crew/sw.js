@@ -95,12 +95,16 @@ self.addEventListener("push", (event) => {
     msg = { ...msg, ...event.data.json() };
   } catch {}
   event.waitUntil(
-    self.registration.showNotification(msg.title, {
-      body: msg.body,
-      icon: "/icon-192.png",
-      badge: "/icon-192.png",
-      data: { url: msg.url },
-    }),
+    Promise.all([
+      self.registration.showNotification(msg.title, {
+        body: msg.body,
+        icon: "/icon-192.png",
+        badge: "/icon-192.png",
+        data: { url: msg.url },
+      }),
+      // An open app loads the news right away.
+      self.clients.matchAll({ type: "window" }).then((list) => list.forEach((c) => c.postMessage({ refresh: true }))),
+    ]),
   );
 });
 

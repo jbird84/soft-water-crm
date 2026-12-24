@@ -113,4 +113,13 @@ await db.query("delete from leads where id=$1", [job.id]);
 check("task outlives its job", (await one("select lead_id from tasks where id=$1", [task.id])).lead_id === null);
 await db.query("delete from tasks where id=$1", [task.id]);
 check("its products go with it", (await one("select count(*)::int as n from task_products")).n === 0);
+// ─── Change counter ──────────────────────────────────────────────────────────
+const changes = async () => Number((await one("select crm_change_count() as n")).n);
+const before = await changes();
+await db.query("update contacts set first_name = 'Janet' where id = $1", [contact.id]);
+check("a write bumps the change counter", (await changes()) > before);
+const still = await changes();
+await db.query("select * from contacts");
+check("a read leaves it alone", (await changes()) === still);
+
 console.log("all good");
