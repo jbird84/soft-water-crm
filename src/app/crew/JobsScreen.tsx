@@ -22,15 +22,25 @@ function timeOf(iso: string, timeZone: string) {
 
 // ─── The list ───────────────────────────────────────────────────────────────
 
-export function JobList({ jobs, data, onOpen }: { jobs: LiveJob[]; data: AppData; onOpen: (id: string) => void }) {
+export function JobList({
+  jobs,
+  data,
+  onOpen,
+  cheer,
+  onCheerDone,
+}: {
+  jobs: LiveJob[];
+  data: AppData;
+  onOpen: (id: string) => void;
+  cheer: boolean;
+  onCheerDone: () => void;
+}) {
   const today = todayIn(data.timeZone);
   const first = data.me.name.split(" ")[0];
-  const active = jobs.filter((j) => !j.endedAt);
   const groups = [
-    { title: "Today", jobs: active.filter((j) => j.installDate <= today) },
-    { title: "Tomorrow", jobs: active.filter((j) => j.installDate === addDays(today, 1)) },
-    { title: "Coming up", jobs: active.filter((j) => j.installDate > addDays(today, 1)) },
-    { title: "Finished", jobs: jobs.filter((j) => j.endedAt).reverse() },
+    { title: "Today", jobs: jobs.filter((j) => j.installDate <= today) },
+    { title: "Tomorrow", jobs: jobs.filter((j) => j.installDate === addDays(today, 1)) },
+    { title: "Coming up", jobs: jobs.filter((j) => j.installDate > addDays(today, 1)) },
   ];
 
   return (
@@ -40,7 +50,20 @@ export function JobList({ jobs, data, onOpen }: { jobs: LiveJob[]; data: AppData
         <h1 className="text-3xl font-bold text-ink">Hi {first}</h1>
       </header>
 
-      {active.length === 0 && (
+      {cheer && (
+        <div className="mb-6 rounded-3xl bg-brand-strong p-5 text-center text-white shadow-sm">
+          <p className="text-4xl" aria-hidden="true">
+            ✓
+          </p>
+          <p className="mt-1 text-xl font-bold">Job done. Nice work!</p>
+          <p className="mt-1 text-base opacity-90">It&apos;s off your list. Anything still waiting uploads on its own, then it&apos;s gone from your phone too.</p>
+          <button onClick={onCheerDone} className="mt-3 font-semibold underline">
+            OK
+          </button>
+        </div>
+      )}
+
+      {jobs.length === 0 && (
         <div className="mb-6 rounded-3xl bg-surface p-6 text-center shadow-sm">
           <p className="text-4xl" aria-hidden="true">
             🧰
@@ -70,9 +93,7 @@ export function JobList({ jobs, data, onOpen }: { jobs: LiveJob[]; data: AppData
 }
 
 function JobCard({ job, today, onOpen }: { job: LiveJob; today: string; onOpen: () => void }) {
-  const status = job.endedAt
-    ? { label: "Done", className: "bg-brand-soft text-brand-strong" }
-    : job.arrivedAt
+  const status = job.arrivedAt
       ? { label: "On site", className: "bg-warning-soft text-warning" }
       : job.installDate < today
         ? { label: "Past date", className: "bg-danger-soft text-danger" }
@@ -104,10 +125,21 @@ function JobCard({ job, today, onOpen }: { job: LiveJob; today: string; onOpen: 
 
 // ─── One job ────────────────────────────────────────────────────────────────
 
-export function JobDetail({ job, timeZone, onBack, queue }: { job: LiveJob; timeZone: string; onBack: () => void; queue: Queue }) {
+export function JobDetail({
+  job,
+  timeZone,
+  onBack,
+  queue,
+  onFinish,
+}: {
+  job: LiveJob;
+  timeZone: string;
+  onBack: () => void;
+  queue: Queue;
+  onFinish: (leadId: string) => void;
+}) {
   const [confirmEnd, setConfirmEnd] = useState(false);
   const address = fullAddress(job);
-  const done = Boolean(job.endedAt);
   const arrived = Boolean(job.arrivedAt);
   const canEnd = arrived && job.startPhotos > 0 && job.endPhotos > 0;
 
@@ -156,71 +188,54 @@ export function JobDetail({ job, timeZone, onBack, queue }: { job: LiveJob; time
           </div>
         </div>
 
-        {done ? (
-          <div className="mt-4 rounded-3xl bg-brand-strong p-6 text-center text-white shadow-sm">
-            <p className="text-5xl" aria-hidden="true">
-              ✓
-            </p>
-            <p className="mt-2 text-2xl font-bold">Job done</p>
-            <p className="mt-1 text-base opacity-90">Ended at {timeOf(job.endedAt!, timeZone)}. Nice work!</p>
-          </div>
-        ) : (
-          <ol className="mt-4 space-y-4">
-            <Step n={1} title="When you get there" done={arrived}>
-              {arrived ? (
-                <p className="text-lg font-semibold text-brand-strong">Arrived at {timeOf(job.arrivedAt!, timeZone)}</p>
-              ) : (
-                <BigButton onClick={() => queue({ leadId: job.id, type: "arrived" })}>I&apos;ve Arrived</BigButton>
-              )}
-            </Step>
+        <ol className="mt-4 space-y-4">
+          <Step n={1} title="When you get there" done={arrived}>
+            {arrived ? (
+              <p className="text-lg font-semibold text-brand-strong">Arrived at {timeOf(job.arrivedAt!, timeZone)}</p>
+            ) : (
+              <BigButton onClick={() => queue({ leadId: job.id, type: "arrived" })}>I&apos;ve Arrived</BigButton>
+            )}
+          </Step>
 
-            <Step n={2} title="Start photo" hint="Where the equipment is going, before you start." done={job.startPhotos > 0} locked={!arrived}>
-              <PhotoTaker job={job} kind="start" queue={queue} disabled={!arrived} />
-            </Step>
+          <Step n={2} title="Start photo" hint="Where the equipment is going, before you start." done={job.startPhotos > 0} locked={!arrived}>
+            <PhotoTaker job={job} kind="start" queue={queue} disabled={!arrived} />
+          </Step>
 
-            <Step n={3} title="Notes" hint="Anything the office should know. Optional." locked={!arrived}>
-              <Notes job={job} timeZone={timeZone} queue={queue} disabled={!arrived} />
-            </Step>
+          <Step n={3} title="Notes" hint="Anything the office should know. Optional." locked={!arrived}>
+            <Notes job={job} timeZone={timeZone} queue={queue} disabled={!arrived} />
+          </Step>
 
-            <Step n={4} title="End photo" hint="The finished install or service." done={job.endPhotos > 0} locked={!arrived}>
-              <PhotoTaker job={job} kind="end" queue={queue} disabled={!arrived} />
-            </Step>
+          <Step n={4} title="End photo" hint="The finished install or service." done={job.endPhotos > 0} locked={!arrived}>
+            <PhotoTaker job={job} kind="end" queue={queue} disabled={!arrived} />
+          </Step>
 
-            <Step n={5} title="Finish" locked={!canEnd}>
-              {!canEnd && <p className="mb-3 text-base text-muted">Take a start photo and an end photo first.</p>}
-              {confirmEnd ? (
-                <div className="space-y-3">
-                  <p className="text-lg font-semibold text-ink">End this job? You can&apos;t undo this.</p>
-                  <div className="grid grid-cols-2 gap-3">
-                    <button onClick={() => setConfirmEnd(false)} className="rounded-2xl border-2 border-border-strong py-4 text-lg font-semibold text-ink">
-                      Not yet
-                    </button>
-                    <button
-                      onClick={() => {
-                        setConfirmEnd(false);
-                        queue({ leadId: job.id, type: "end" });
-                      }}
-                      className="rounded-2xl bg-danger py-4 text-lg font-bold text-white"
-                    >
-                      Yes, end it
-                    </button>
-                  </div>
+          <Step n={5} title="Finish" locked={!canEnd}>
+            {!canEnd && <p className="mb-3 text-base text-muted">Take a start photo and an end photo first.</p>}
+            {confirmEnd ? (
+              <div className="space-y-3">
+                <p className="text-lg font-semibold text-ink">End this job? You can&apos;t undo this.</p>
+                <div className="grid grid-cols-2 gap-3">
+                  <button onClick={() => setConfirmEnd(false)} className="rounded-2xl border-2 border-border-strong py-4 text-lg font-semibold text-ink">
+                    Not yet
+                  </button>
+                  <button
+                    onClick={() => {
+                      setConfirmEnd(false);
+                      onFinish(job.id);
+                    }}
+                    className="rounded-2xl bg-danger py-4 text-lg font-bold text-white"
+                  >
+                    Yes, end it
+                  </button>
                 </div>
-              ) : (
-                <BigButton onClick={() => setConfirmEnd(true)} disabled={!canEnd} tone="dark">
-                  End Job
-                </BigButton>
-              )}
-            </Step>
-          </ol>
-        )}
-
-        {done && (job.notes.length > 0 || job.pendingNotes.length > 0) && (
-          <div className="mt-4 rounded-3xl bg-surface p-5 shadow-sm">
-            <h2 className="mb-2 text-lg font-bold text-ink">Your notes</h2>
-            <NoteList job={job} timeZone={timeZone} />
-          </div>
-        )}
+              </div>
+            ) : (
+              <BigButton onClick={() => setConfirmEnd(true)} disabled={!canEnd} tone="dark">
+                End Job
+              </BigButton>
+            )}
+          </Step>
+        </ol>
       </div>
     </div>
   );

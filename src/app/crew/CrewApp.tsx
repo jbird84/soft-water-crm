@@ -47,6 +47,7 @@ export function CrewApp() {
   const [online, setOnline] = useState(true);
   const [syncing, setSyncing] = useState(false);
   const [problems, setProblems] = useState<string[]>([]);
+  const [cheer, setCheer] = useState(false);
   const [loadError, setLoadError] = useState(false);
   const flushing = useRef(false);
 
@@ -176,27 +177,39 @@ export function CrewApp() {
     [flush],
   );
 
+  const finishJob = useCallback(
+    (leadId: string) => {
+      setOpenJobId(null);
+      setCheer(true);
+      window.scrollTo(0, 0);
+      return queue({ leadId, type: "end" });
+    },
+    [queue],
+  );
+
   // Photo previews for items still on the phone
   const previews = useMemo(() => new Map(ops.filter((o) => o.photo).map((o) => [o.id, URL.createObjectURL(o.photo!)])), [ops]);
   useEffect(() => () => previews.forEach((url) => URL.revokeObjectURL(url)), [previews]);
 
+  // A job ended on the phone is gone from the list right away; only its
+  // waiting photos and notes stay, until they upload.
   const jobs: LiveJob[] = useMemo(
     () =>
-      (data?.jobs ?? []).map((job) => {
-        const mine = ops.filter((o) => o.leadId === job.id);
-        const photos = mine.filter((o) => o.type === "photo");
-        const arrived = mine.find((o) => o.type === "arrived");
-        const ended = mine.find((o) => o.type === "end");
-        return {
-          ...job,
-          arrivedAt: job.arrivedAt ?? arrived?.at ?? null,
-          endedAt: job.endedAt ?? ended?.at ?? null,
-          pendingPhotos: photos.map((o) => ({ id: o.id, kind: o.kind!, url: previews.get(o.id) ?? "" })),
-          pendingNotes: mine.filter((o) => o.type === "note").map((o) => ({ id: o.id, body: o.body ?? "", writtenAt: o.at })),
-          startPhotos: job.photos.start + photos.filter((o) => o.kind === "start").length,
-          endPhotos: job.photos.end + photos.filter((o) => o.kind === "end").length,
-        };
-      }),
+      (data?.jobs ?? [])
+        .filter((job) => !ops.some((o) => o.leadId === job.id && o.type === "end"))
+        .map((job) => {
+          const mine = ops.filter((o) => o.leadId === job.id);
+          const photos = mine.filter((o) => o.type === "photo");
+          const arrived = mine.find((o) => o.type === "arrived");
+          return {
+            ...job,
+            arrivedAt: job.arrivedAt ?? arrived?.at ?? null,
+            pendingPhotos: photos.map((o) => ({ id: o.id, kind: o.kind!, url: previews.get(o.id) ?? "" })),
+            pendingNotes: mine.filter((o) => o.type === "note").map((o) => ({ id: o.id, body: o.body ?? "", writtenAt: o.at })),
+            startPhotos: job.photos.start + photos.filter((o) => o.kind === "start").length,
+            endPhotos: job.photos.end + photos.filter((o) => o.kind === "end").length,
+          };
+        }),
     [data, ops, previews],
   );
 
@@ -226,7 +239,7 @@ export function CrewApp() {
   const finished = [
     ...data.finished,
     ...ops
-      .filter((o) => o.type === "end" && !data.jobs.find((j) => j.id === o.leadId)?.endedAt)
+      .filter((o) => o.type === "end")
       .map((o) => ({ date: todayIn(data.timeZone, new Date(o.at)), type: data.jobs.find((j) => j.id === o.leadId)?.jobType ?? null })),
   ];
 
@@ -247,9 +260,9 @@ export function CrewApp() {
       <main className="flex-1 pb-28">
         {tab === "jobs" &&
           (openJob ? (
-            <JobDetail job={openJob} timeZone={data.timeZone} onBack={() => setOpenJobId(null)} queue={queue} />
+            <JobDetail job={openJob} timeZone={data.timeZone} onBack={() => setOpenJobId(null)} queue={queue} onFinish={finishJob} />
           ) : (
-            <JobList jobs={jobs} data={data} onOpen={setOpenJobId} />
+            <JobList jobs={jobs} data={data} onOpen={setOpenJobId} cheer={cheer} onCheerDone={() => setCheer(false)} />
           ))}
         {tab === "stats" && <StatsScreen finished={finished} timeZone={data.timeZone} />}
         {tab === "settings" && <SettingsScreen data={data} pending={pendingCount} />}

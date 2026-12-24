@@ -16,9 +16,6 @@ import type { CrewMember } from "./auth";
  * from the phone, and sending it twice saves it once.
  */
 
-/** Finished jobs stay on the Jobs list this many days. */
-const DONE_DAYS = 3;
-
 export type CrewJob = {
   id: string;
   customerName: string;
@@ -93,8 +90,8 @@ export type CrewData = {
 
 export async function getCrewData(me: CrewMember): Promise<CrewData> {
   const { time_zone } = await getSettings();
-  const since = new Date(Date.now() - DONE_DAYS * 86_400_000).toISOString();
-  const [open, done, finished] = await Promise.all([
+  // Finished jobs leave the phone entirely: only counts stay, for My Stats.
+  const [open, finished] = await Promise.all([
     db()
       .from("leads")
       .select(JOB_SELECT)
@@ -102,10 +99,9 @@ export async function getCrewData(me: CrewMember): Promise<CrewData> {
       .eq("status", "open")
       .is("ended_at", null)
       .not("install_date", "is", null),
-    db().from("leads").select(JOB_SELECT).eq("ended_by", me.id).gte("ended_at", since),
     db().from("leads").select("ended_at, job_type").eq("ended_by", me.id).order("ended_at"),
   ]);
-  const jobs = [...(unwrap(open) as unknown as JobRow[]), ...(unwrap(done) as unknown as JobRow[])]
+  const jobs = (unwrap(open) as unknown as JobRow[])
     .map((r) => toJob(r, me.id))
     .sort((a, b) => a.installDate.localeCompare(b.installDate) || (a.installTime ?? "").localeCompare(b.installTime ?? ""));
 
