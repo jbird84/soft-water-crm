@@ -35,7 +35,7 @@ export default async function LeadPage({ params }: PageProps<"/leads/[id]">) {
     listStages(),
     contractorsForJob({ zip: lead.contact.zip, wellWater: lead.wellWater }),
     listForLead(id),
-    listJobPhotos(id),
+    listJobPhotos({ leadId: id }),
     listContractorNotes(lead.contactId),
     getSettings(),
     listTasks(viewer, { leadId: id }),

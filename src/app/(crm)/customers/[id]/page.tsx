@@ -7,7 +7,7 @@ import { listForContact } from "@/modules/activity/service";
 import { can } from "@/modules/auth/permissions";
 import { requireViewer } from "@/modules/auth/viewer";
 import { getContact } from "@/modules/contacts/service";
-import { listContractorNotes } from "@/modules/crew/service";
+import { listContractorNotes, listJobPhotos } from "@/modules/crew/service";
 import { listForContact as listProductsForContact, upcomingArrival } from "@/modules/customer-products/service";
 import { SHIP_DAYS_BEFORE_ARRIVAL } from "@/modules/customer-products/schedule";
 import { listLeadsForContact } from "@/modules/leads/service";
@@ -16,6 +16,7 @@ import { billingLabel, listProducts } from "@/modules/products/service";
 import { getSettings } from "@/modules/settings/service";
 import { listTasks } from "@/modules/tasks/service";
 import { Badge, Card, CardHeader, PageHeader } from "@/ui/Page";
+import { CustomerJobPhotos } from "../../JobProgress";
 import { AddTaskButton, TaskList } from "../../tasks/TaskControls";
 import { Timeline } from "../../Timeline";
 import { ContactForm } from "./ContactForm";
@@ -36,7 +37,7 @@ export default async function CustomerPage({ params }: PageProps<"/customers/[id
   if (!contact) notFound();
 
   const showMoney = can(viewer, "money.view");
-  const [leads, activity, payments, customerProducts, products, settings, contractorNotes, tasks] = await Promise.all([
+  const [leads, activity, payments, customerProducts, products, settings, contractorNotes, tasks, photos] = await Promise.all([
     listLeadsForContact(id, viewer),
     listForContact(id),
     showMoney ? listPaymentsForContact(id) : Promise.resolve([]),
@@ -45,6 +46,7 @@ export default async function CustomerPage({ params }: PageProps<"/customers/[id
     getSettings(),
     listContractorNotes(id),
     listTasks(viewer, { contactId: id }),
+    listJobPhotos({ contactId: id }),
   ]);
   const today = todayIn(settings.time_zone);
   const productItems = customerProducts.map((p) => ({
@@ -174,6 +176,8 @@ export default async function CustomerPage({ params }: PageProps<"/customers/[id
               </ul>
             )}
           </Card>
+
+          <CustomerJobPhotos photos={photos} timeZone={settings.time_zone} />
 
           <Card>
             <CardHeader title="Notes and history" />

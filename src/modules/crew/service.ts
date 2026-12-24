@@ -231,20 +231,45 @@ export async function endJob(me: CrewMember, leadId: string, at: string) {
 
 // ─── For the CRM ────────────────────────────────────────────────────────────
 
-export type JobPhoto = { id: string; kind: "start" | "end"; url: string; takenAt: string; contractorName: string | null };
+export type JobPhoto = {
+  id: string;
+  kind: "start" | "end";
+  url: string;
+  takenAt: string;
+  contractorName: string | null;
+  leadId: string;
+  job: string;
+};
 
-/** A job's photos with links that work for an hour (the bucket is private). */
-export async function listJobPhotos(leadId: string): Promise<JobPhoto[]> {
-  const rows = unwrap(
-    await db().from("job_photos").select("id, kind, path, taken_at, contractor:contractors(name)").eq("lead_id", leadId).order("taken_at"),
-  ) as unknown as { id: string; kind: "start" | "end"; path: string; taken_at: string; contractor: { name: string } | null }[];
+type PhotoRow = {
+  id: string;
+  kind: "start" | "end";
+  path: string;
+  taken_at: string;
+  lead_id: string;
+  contractor: { name: string } | null;
+  lead: { title: string } | null;
+};
+
+/**
+ * Job photos with links that work for an hour (the bucket is private):
+ * one job's (leadId) or every job of one customer's (contactId).
+ */
+export async function listJobPhotos(filter: { leadId: string } | { contactId: string }): Promise<JobPhoto[]> {
+  let query = db()
+    .from("job_photos")
+    .select("id, kind, path, taken_at, lead_id, contractor:contractors(name), lead:leads!inner(title, contact_id)");
+  query = "leadId" in filter ? query.eq("lead_id", filter.leadId) : query.eq("lead.contact_id", filter.contactId);
+  const rows = unwrap(await query.order("taken_at")) as unknown as PhotoRow[];
   if (!rows.length) return [];
   const { data: signed } = await db()
     .storage.from("job-photos")
     .createSignedUrls(rows.map((r) => r.path), 60 * 60);
   return rows.flatMap((r, i) => {
     const url = signed?.[i]?.signedUrl;
-    return url ? [{ id: r.id, kind: r.kind, url, takenAt: r.taken_at, contractorName: r.contractor?.name ?? null }] : [];
+    return url
+      ? [{ id: r.id, kind: r.kind, url, takenAt: r.taken_at, contractorName: r.contractor?.name ?? null, leadId: r.lead_id, job: r.lead?.title ?? "Job" }]
+      : [];
   });
 }
 
