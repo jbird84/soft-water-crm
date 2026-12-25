@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { JOB_TYPES, type JobType } from "@/lib/jobs";
+import { formatCents } from "@/lib/money";
 import { assignContractorAction, updateLeadAction } from "@/modules/leads/actions";
 import type { LeadView } from "@/modules/leads/types";
 import { Button } from "@/ui/Button";
@@ -32,7 +33,11 @@ export function LeadDetailsForm({
   // The assigned contractor may no longer cover the job (or was turned off); keep them listed.
   const assignedElsewhere = lead.contractor && !contractors.some((c) => c.id === lead.contractor?.id);
   const wellNote = lead.wellWater ? " who do well installs" : "";
-  const hint = !areaKnown
+  // A contractor only gets the job once it's paid in full (the server checks too).
+  const unpaid = lead.money.dueCents > 0;
+  const hint = unpaid
+    ? `Assign a contractor once it's paid in full. ${formatCents(lead.money.dueCents)} still owed.`
+    : !areaKnown
     ? `Add the customer's ZIP on their profile to only see contractors who cover their area.`
     : contractors.length === 0
       ? `No contractors${wellNote} travel to ${lead.contact.zip}.`
@@ -78,7 +83,7 @@ export function LeadDetailsForm({
       <Field label="Contractor" hint={hint}>
         <Select
           value={lead.contractor?.id ?? ""}
-          disabled={pending}
+          disabled={pending || (unpaid && !lead.contractor)}
           onChange={(e) =>
             startTransition(async () => {
               const result = await assignContractorAction(lead.id, e.target.value || null);
@@ -87,12 +92,18 @@ export function LeadDetailsForm({
           }
         >
           <option value="">Not assigned</option>
-          {contractors.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.miles === null ? c.name : `${c.name} · ${c.miles} mi`}
+          {!unpaid &&
+            contractors.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.miles === null ? c.name : `${c.name} · ${c.miles} mi`}
+              </option>
+            ))}
+          {(assignedElsewhere || unpaid) && lead.contractor && (
+            <option value={lead.contractor.id}>
+              {lead.contractor.name}
+              {assignedElsewhere && " (doesn't cover this job)"}
             </option>
-          ))}
-          {assignedElsewhere && lead.contractor && <option value={lead.contractor.id}>{lead.contractor.name} (doesn&apos;t cover this job)</option>}
+          )}
         </Select>
       </Field>
       <label className="flex items-center gap-2 self-end pb-2 text-sm text-ink sm:col-span-2">

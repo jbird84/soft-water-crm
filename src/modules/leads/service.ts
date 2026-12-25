@@ -2,6 +2,7 @@ import "server-only";
 import { after } from "next/server";
 import { formatDay } from "@/lib/dates";
 import { formatWindow, isJobType, jobTypeFromTitle, type JobType } from "@/lib/jobs";
+import { formatCents } from "@/lib/money";
 import { db, unwrap } from "@/lib/server/db";
 import { UserError } from "@/lib/result";
 import { logActivity } from "../activity/service";
@@ -308,6 +309,9 @@ export async function assignContractor(viewer: Viewer, leadId: string, contracto
   const lead = await getLeadRecord(leadId);
   if (!lead) throw new UserError("That lead no longer exists.");
   if (contractorId && contractorId !== lead.contractorId) {
+    // A contractor only gets the job once it's paid in full.
+    const dueCents = lead.totalCents - lead.paidCents;
+    if (dueCents > 0) throw new UserError(`This job isn't paid in full yet (${formatCents(dueCents)} still owed). Assign a contractor once it's paid.`);
     const { matches } = await contractorsForJob(await jobNeeds(lead));
     if (!matches.some((m) => m.contractor.id === contractorId)) {
       throw new UserError("That contractor doesn't cover this job's area, or doesn't do well installs.");
