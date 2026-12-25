@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { addressNeeded } from "@/lib/address";
 import { formatDateTime, formatLongDate, todayIn } from "@/lib/dates";
 import { formatPhone } from "@/lib/phone";
 import { listForLead } from "@/modules/activity/service";
@@ -141,6 +142,8 @@ export default async function LeadPage({ params }: PageProps<"/leads/[id]">) {
               installTime={lead.installTime}
               contractorName={lead.contractor?.name ?? null}
               ended={Boolean(lead.endedAt) || lead.status === "completed"}
+              addressMissing={addressNeeded(lead.contact, "scheduling")}
+              customerHref={`/customers/${lead.contactId}`}
             />
           )}
           <MoneyPanel lead={lead} canRecord={can(viewer, "payments.record")} />

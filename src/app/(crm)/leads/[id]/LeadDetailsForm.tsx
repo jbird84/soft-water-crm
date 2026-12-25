@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { addressNeeded } from "@/lib/address";
 import { JOB_TYPES, type JobType } from "@/lib/jobs";
 import { formatCents } from "@/lib/money";
 import { assignContractorAction, updateLeadAction } from "@/modules/leads/actions";
@@ -33,15 +34,18 @@ export function LeadDetailsForm({
   // The assigned contractor may no longer cover the job (or was turned off); keep them listed.
   const assignedElsewhere = lead.contractor && !contractors.some((c) => c.id === lead.contractor?.id);
   const wellNote = lead.wellWater ? " who do well installs" : "";
-  // A contractor only gets the job once it's paid in full (the server checks too).
-  const unpaid = lead.money.dueCents > 0;
-  const hint = unpaid
-    ? `Assign a contractor once it's paid in full. ${formatCents(lead.money.dueCents)} still owed.`
-    : !areaKnown
-    ? `Add the customer's ZIP on their profile to only see contractors who cover their area.`
-    : contractors.length === 0
-      ? `No contractors${wellNote} travel to ${lead.contact.zip}.`
-      : `Only contractors${wellNote} who travel to ${lead.contact.zip}, closest first.`;
+  // A contractor only gets the job once it's paid in full and the address is complete (the server checks too).
+  const addressMissing = addressNeeded(lead.contact, "assigning a contractor");
+  const locked = lead.money.dueCents > 0 || Boolean(addressMissing);
+  const hint =
+    lead.money.dueCents > 0
+      ? `Assign a contractor once it's paid in full. ${formatCents(lead.money.dueCents)} still owed.`
+      : (addressMissing ??
+        (!areaKnown
+          ? `Add the customer's ZIP on their profile to only see contractors who cover their area.`
+          : contractors.length === 0
+            ? `No contractors${wellNote} travel to ${lead.contact.zip}.`
+            : `Only contractors${wellNote} who travel to ${lead.contact.zip}, closest first.`));
 
   return (
     <form
@@ -83,7 +87,7 @@ export function LeadDetailsForm({
       <Field label="Contractor" hint={hint}>
         <Select
           value={lead.contractor?.id ?? ""}
-          disabled={pending || (unpaid && !lead.contractor)}
+          disabled={pending || (locked && !lead.contractor)}
           onChange={(e) =>
             startTransition(async () => {
               const result = await assignContractorAction(lead.id, e.target.value || null);
@@ -92,13 +96,13 @@ export function LeadDetailsForm({
           }
         >
           <option value="">Not assigned</option>
-          {!unpaid &&
+          {!locked &&
             contractors.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.miles === null ? c.name : `${c.name} · ${c.miles} mi`}
               </option>
             ))}
-          {(assignedElsewhere || unpaid) && lead.contractor && (
+          {(assignedElsewhere || locked) && lead.contractor && (
             <option value={lead.contractor.id}>
               {lead.contractor.name}
               {assignedElsewhere && " (doesn't cover this job)"}

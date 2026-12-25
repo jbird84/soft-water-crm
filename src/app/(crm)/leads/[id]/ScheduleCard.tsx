@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState, useTransition } from "react";
 import { formatLongDate } from "@/lib/dates";
 import { formatWindow, INSTALL_WINDOW_HOURS, timeInputValue } from "@/lib/jobs";
@@ -15,12 +16,18 @@ export const ScheduleCard = withReset(function ScheduleCard({
   installDate,
   installTime,
   contractorName,
-  ended, reset }: {
+  ended,
+  addressMissing,
+  customerHref,
+  reset }: {
   leadId: string;
   installDate: string | null;
   installTime: string | null;
   contractorName: string | null;
   ended: boolean;
+  /** Why it can't be scheduled yet: the address isn't complete. */
+  addressMissing: string | null;
+  customerHref: string;
 } & Resettable) {
   const [open, setOpen] = useState(false);
   const [date, setDate] = useState(installDate ?? "");
@@ -37,13 +44,21 @@ export const ScheduleCard = withReset(function ScheduleCard({
         title="Install"
         actions={
           !ended && (
-            <Button size="sm" variant={moving ? "secondary" : "primary"} onClick={() => setOpen(true)}>
+            <Button size="sm" variant={moving ? "secondary" : "primary"} disabled={Boolean(addressMissing)} onClick={() => setOpen(true)}>
               {moving ? "Reschedule" : "Schedule"}
             </Button>
           )
         }
       />
       <div className="p-5">
+        {addressMissing && !ended && (
+          <p className="mb-3 rounded-lg bg-warning-soft px-3 py-2 text-sm text-warning">
+            {addressMissing}{" "}
+            <Link href={customerHref} className="font-semibold underline">
+              Open profile
+            </Link>
+          </p>
+        )}
         {installDate ? (
           <>
             <p className="text-lg font-semibold text-ink">{formatLongDate(installDate)}</p>

@@ -1,5 +1,6 @@
 import "server-only";
 import { after } from "next/server";
+import { addressNeeded, missingAddress, type AddressParts } from "@/lib/address";
 import { formatDay } from "@/lib/dates";
 import { formatWindow, isJobType, jobTypeFromTitle, type JobType } from "@/lib/jobs";
 import { formatCents } from "@/lib/money";
@@ -188,6 +189,9 @@ export async function createLead(input: NewLead): Promise<{ leadId: string; cont
   if (!Number.isInteger(input.totalCents) || input.totalCents < 0) throw new UserError("Enter a valid price.");
 
   const contactId = await upsertContact(input.contact);
+  // A date only counts once the full address is in; until then it's just what the customer asked for.
+  const askedFor = input.installDate || null;
+  const installDate = askedFor && missingAddress(await contactAddress(contactId)).length === 0 ? askedFor : null;
   const unpaid = await stageBySystemKey("unpaid");
   const position = unwrap(await db().rpc("crm_next_position", { p_stage_id: unpaid.id })) as number;
 
@@ -203,7 +207,7 @@ export async function createLead(input: NewLead): Promise<{ leadId: string; cont
         discount_cents: input.discountCents ?? 0,
         pay_mode: input.payMode ?? null,
         promo_code: input.promoCode || null,
-        install_date: input.installDate || null,
+        install_date: installDate,
         job_type: input.jobType ?? jobTypeFromTitle(title),
         source: input.source,
       })
@@ -216,7 +220,9 @@ export async function createLead(input: NewLead): Promise<{ leadId: string; cont
     leadId: row.id,
     authorId: input.authorId,
     kind: "created",
-    body: input.source === "website" ? `New website order: ${title}` : `Lead added: ${title}`,
+    body:
+      (input.source === "website" ? `New website order: ${title}` : `Lead added: ${title}`) +
+      (askedFor && !installDate ? `. Customer asked for an install on ${formatDay(askedFor)}; schedule it once their full address is in.` : ""),
   });
   return { leadId: row.id, contactId };
 }
@@ -309,9 +315,11 @@ export async function assignContractor(viewer: Viewer, leadId: string, contracto
   const lead = await getLeadRecord(leadId);
   if (!lead) throw new UserError("That lead no longer exists.");
   if (contractorId && contractorId !== lead.contractorId) {
-    // A contractor only gets the job once it's paid in full.
+    // A contractor only gets the job once it's paid in full and the address is complete.
     const dueCents = lead.totalCents - lead.paidCents;
     if (dueCents > 0) throw new UserError(`This job isn't paid in full yet (${formatCents(dueCents)} still owed). Assign a contractor once it's paid.`);
+    const needed = addressNeeded(await contactAddress(lead.contactId), "assigning a contractor");
+    if (needed) throw new UserError(needed);
     const { matches } = await contractorsForJob(await jobNeeds(lead));
     if (!matches.some((m) => m.contractor.id === contractorId)) {
       throw new UserError("That contractor doesn't cover this job's area, or doesn't do well installs.");
@@ -341,6 +349,8 @@ export async function scheduleLead(viewer: Viewer, leadId: string, date: string,
   if (lead.endedAt) throw new UserError("The contractor already ended this job.");
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new UserError("Pick the install date.");
   if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) throw new UserError("Pick when the 4-hour window starts.");
+  const needed = addressNeeded(await contactAddress(lead.contactId), "scheduling");
+  if (needed) throw new UserError(needed);
 
   const next = { install_date: date, install_time: `${time}:00` };
   const sameAsBefore = lead.installDate === date && lead.installTime?.slice(0, 5) === time;
@@ -358,6 +368,12 @@ export async function scheduleLead(viewer: Viewer, leadId: string, date: string,
   await logActivity({ contactId: lead.contactId, leadId, authorId: viewer.id, kind: "rescheduled", body });
 
   if (lead.contractorId) tellContractor(lead.contractorId, leadId, moving ? "rescheduled" : "new", moving ? reason.trim() : undefined);
+}
+
+/** The customer's address, to check it's complete before scheduling or assigning. */
+async function contactAddress(contactId: string): Promise<AddressParts> {
+  const { data } = await db().from("contacts").select("address, city, state, zip").eq("id", contactId).maybeSingle();
+  return data ?? { address: null, city: null, state: null, zip: null };
 }
 
 /** Where the job is and whether it's on well water: what decides who can take it. */
