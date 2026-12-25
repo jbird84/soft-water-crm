@@ -121,6 +121,11 @@ export async function getLead(id: string, viewer: Viewer): Promise<LeadView | nu
   return data ? toView(data as unknown as JoinedRow, viewer) : null;
 }
 
+/** A completed job is finished: nothing about it can be changed (notes and tasks can still be added). */
+export function assertNotCompleted(lead: Pick<LeadRecord, "status">) {
+  if (lead.status === "completed") throw new UserError("This job is completed, so it can't be changed.");
+}
+
 export async function getLeadRecord(id: string): Promise<LeadRecord | null> {
   const { data } = await db().from("leads").select("*").eq("id", id).maybeSingle();
   return data ? toRecord(data as LeadRow) : null;
@@ -295,6 +300,9 @@ export type LeadChanges = {
 };
 
 export async function updateLead(leadId: string, changes: LeadChanges) {
+  const lead = await getLeadRecord(leadId);
+  if (!lead) throw new UserError("That lead no longer exists.");
+  assertNotCompleted(lead);
   const patch: Partial<LeadRow> = {};
   if (changes.title !== undefined) {
     if (!changes.title.trim()) throw new UserError("Say what the job is.");
@@ -315,6 +323,7 @@ export async function updateLead(leadId: string, changes: LeadChanges) {
 export async function assignContractor(viewer: Viewer, leadId: string, contractorId: string | null) {
   const lead = await getLeadRecord(leadId);
   if (!lead) throw new UserError("That lead no longer exists.");
+  assertNotCompleted(lead);
   if (contractorId && contractorId !== lead.contractorId) {
     // A contractor only gets the job once it's paid in full and the address is complete.
     const dueCents = lead.totalCents - lead.paidCents;
@@ -348,6 +357,7 @@ export async function assignContractor(viewer: Viewer, leadId: string, contracto
 export async function scheduleLead(viewer: Viewer, leadId: string, date: string, time: string, reason: string) {
   const lead = await getLeadRecord(leadId);
   if (!lead || lead.status === "follow_up") throw new UserError("That job isn't on the board anymore. Reload the page.");
+  assertNotCompleted(lead);
   if (lead.endedAt) throw new UserError("The contractor already ended this job.");
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new UserError("Pick the install date.");
   if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) throw new UserError("Pick when the 4-hour window starts.");
@@ -385,6 +395,8 @@ export async function jobNeeds(lead: Pick<LeadRecord, "contactId" | "wellWater">
 }
 
 export async function deleteLead(leadId: string) {
+  const existing = await getLeadRecord(leadId);
+  if (existing) assertNotCompleted(existing);
   const { count } = await db().from("payments").select("id", { count: "exact", head: true }).eq("lead_id", leadId);
   if (count) throw new UserError("This lead has payments on it, so it can't be deleted. Move it to Follow-ups instead.");
   const [lead, job] = await Promise.all([getLeadRecord(leadId), jobSnapshot(leadId)]);

@@ -30,6 +30,8 @@ export function LeadDetailsForm({
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const [pending, startTransition] = useTransition();
+  // A completed job is finished: shown, but nothing can be changed.
+  const done = lead.status === "completed";
 
   // The assigned contractor may no longer cover the job (or was turned off); keep them listed.
   const assignedElsewhere = lead.contractor && !contractors.some((c) => c.id === lead.contractor?.id);
@@ -64,68 +66,73 @@ export function LeadDetailsForm({
         });
       }}
     >
-      <div className="sm:col-span-2">
-        <Field label="Job description">
-          <Input value={title} onChange={(e) => setTitle(e.target.value)} required />
-        </Field>
-      </div>
-      <Field label="Job type" hint="Shown to the contractor">
-        <Select value={jobType} onChange={(e) => setJobType(e.target.value as JobType | "")}>
-          <option value="">Pick one</option>
-          {(Object.keys(JOB_TYPES) as JobType[]).map((t) => (
-            <option key={t} value={t}>
-              {JOB_TYPES[t].label}
-            </option>
-          ))}
-        </Select>
-      </Field>
-      {canEditPrice && (
-        <Field label="Price" hint={lead.promoCode ? `Promo ${lead.promoCode} already taken off` : undefined}>
-          <Input value={price} onChange={(e) => setPrice(e.target.value)} inputMode="decimal" />
-        </Field>
-      )}
-      <Field label="Contractor" hint={hint}>
-        <Select
-          value={lead.contractor?.id ?? ""}
-          disabled={pending || (locked && !lead.contractor)}
-          onChange={(e) =>
-            startTransition(async () => {
-              const result = await assignContractorAction(lead.id, e.target.value || null);
-              setError(result.ok ? null : result.error);
-            })
-          }
-        >
-          <option value="">Not assigned</option>
-          {!locked &&
-            contractors.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.miles === null ? c.name : `${c.name} · ${c.miles} mi`}
+      {done && <p className="rounded-lg bg-surface-muted px-3 py-2 text-sm text-body sm:col-span-2">This job is completed, so it can&apos;t be changed.</p>}
+      <fieldset disabled={done} className="contents">
+        <div className="sm:col-span-2">
+          <Field label="Job description">
+            <Input value={title} onChange={(e) => setTitle(e.target.value)} required />
+          </Field>
+        </div>
+        <Field label="Job type" hint="Shown to the contractor">
+          <Select value={jobType} onChange={(e) => setJobType(e.target.value as JobType | "")}>
+            <option value="">Pick one</option>
+            {(Object.keys(JOB_TYPES) as JobType[]).map((t) => (
+              <option key={t} value={t}>
+                {JOB_TYPES[t].label}
               </option>
             ))}
-          {(assignedElsewhere || locked) && lead.contractor && (
-            <option value={lead.contractor.id}>
-              {lead.contractor.name}
-              {assignedElsewhere && " (doesn't cover this job)"}
-            </option>
-          )}
-        </Select>
-      </Field>
-      <label className="flex items-center gap-2 self-end pb-2 text-sm text-ink sm:col-span-2">
-        <input
-          type="checkbox"
-          checked={wellWater}
-          onChange={(e) => setWellWater(e.target.checked)}
-          className="size-4 accent-brand-strong"
-        />
-        Well water (needs a contractor who does well installs). Save to update the list.
-      </label>
-      <div className="flex items-center gap-3 sm:col-span-2">
-        <Button type="submit" disabled={pending}>
-          Save
-        </Button>
-        {saved && !pending && <span className="text-sm text-brand-strong">Saved.</span>}
-        <FormError message={error} />
-      </div>
+          </Select>
+        </Field>
+        {canEditPrice && (
+          <Field label="Price" hint={lead.promoCode ? `Promo ${lead.promoCode} already taken off` : undefined}>
+            <Input value={price} onChange={(e) => setPrice(e.target.value)} inputMode="decimal" />
+          </Field>
+        )}
+        <Field label="Contractor" hint={hint}>
+          <Select
+            value={lead.contractor?.id ?? ""}
+            disabled={pending || (locked && !lead.contractor)}
+            onChange={(e) =>
+              startTransition(async () => {
+                const result = await assignContractorAction(lead.id, e.target.value || null);
+                setError(result.ok ? null : result.error);
+              })
+            }
+          >
+            <option value="">Not assigned</option>
+            {!locked &&
+              contractors.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.miles === null ? c.name : `${c.name} · ${c.miles} mi`}
+                </option>
+              ))}
+            {(assignedElsewhere || locked) && lead.contractor && (
+              <option value={lead.contractor.id}>
+                {lead.contractor.name}
+                {assignedElsewhere && " (doesn't cover this job)"}
+              </option>
+            )}
+          </Select>
+        </Field>
+        <label className="flex items-center gap-2 self-end pb-2 text-sm text-ink sm:col-span-2">
+          <input
+            type="checkbox"
+            checked={wellWater}
+            onChange={(e) => setWellWater(e.target.checked)}
+            className="size-4 accent-brand-strong"
+          />
+          Well water (needs a contractor who does well installs). Save to update the list.
+        </label>
+      </fieldset>
+      {!done && (
+        <div className="flex items-center gap-3 sm:col-span-2">
+          <Button type="submit" disabled={pending}>
+            Save
+          </Button>
+          {saved && !pending && <span className="text-sm text-brand-strong">Saved.</span>}
+          <FormError message={error} />
+        </div>
+      )}
     </form>
   );
 }

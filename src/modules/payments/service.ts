@@ -6,7 +6,7 @@ import { stripe } from "@/lib/server/stripe";
 import type { Viewer } from "../auth/viewer";
 import { getContactRow, saveStripeCard } from "../contacts/service";
 import { moveToScheduledIfReady } from "../leads/progress";
-import { getLeadRecord } from "../leads/service";
+import { assertNotCompleted, getLeadRecord } from "../leads/service";
 
 export type PaymentKind = "deposit" | "full" | "balance" | "product" | "other";
 export type PaymentMethod = "stripe" | "cash" | "check" | "other";
@@ -80,6 +80,7 @@ export async function listPaymentsForContact(contactId: string): Promise<Payment
 export async function recordManualPayment(viewer: Viewer, leadId: string, amountCents: number, method: PaymentMethod, note: string) {
   const lead = await getLeadRecord(leadId);
   if (!lead) throw new UserError("That lead no longer exists.");
+  assertNotCompleted(lead);
   if (!Number.isInteger(amountCents) || amountCents <= 0) throw new UserError("Enter the amount received.");
   await recordPayment({
     contactId: lead.contactId,
@@ -96,6 +97,7 @@ export async function recordManualPayment(viewer: Viewer, leadId: string, amount
 export async function chargeBalance(viewer: Viewer, leadId: string) {
   const lead = await getLeadRecord(leadId);
   if (!lead) throw new UserError("That lead no longer exists.");
+  assertNotCompleted(lead);
   const due = lead.totalCents - lead.paidCents;
   if (due <= 0) throw new UserError("Nothing is owed on this lead.");
 
@@ -143,6 +145,7 @@ export async function chargeBalance(viewer: Viewer, leadId: string) {
 export async function createBalanceLink(leadId: string, origin: string): Promise<string> {
   const lead = await getLeadRecord(leadId);
   if (!lead) throw new UserError("That lead no longer exists.");
+  assertNotCompleted(lead);
   const due = lead.totalCents - lead.paidCents;
   if (due <= 0) throw new UserError("Nothing is owed on this lead.");
   const contact = await getContactRow(lead.contactId);
