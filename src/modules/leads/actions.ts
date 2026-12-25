@@ -68,9 +68,11 @@ export async function createLeadAction(_prev: unknown, form: FormData) {
     // Checked here, not in createLead, so a website order is never turned away over a typo.
     const email = cleanEmail(get("email"));
     const zip = await checkZip(get("zip"));
+    const birthDate = get("birthDate");
+    if (birthDate && !/^\d{4}-\d{2}-\d{2}$/.test(birthDate)) throw new UserError("Enter the birthday as a date.");
 
     const { leadId } = await leads.createLead({
-      contact: { name: get("name"), phone: get("phone"), email, address: get("address"), city: get("city"), state: get("state"), zip },
+      contact: { name: get("name"), phone: get("phone"), email, address: get("address"), city: get("city"), state: get("state"), zip, birthDate },
       title: get("title"),
       totalCents: price,
       jobType: isJobType(get("jobType")) ? (get("jobType") as leads.NewLead["jobType"]) : null,

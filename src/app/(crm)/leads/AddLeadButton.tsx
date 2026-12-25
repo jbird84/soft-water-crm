@@ -56,6 +56,9 @@ export const AddLeadButton = withReset(function AddLeadButton({ canSetPrice, res
           <Field label="Email">
             <EmailInput name="email" />
           </Field>
+          <Field label="Birthday" hint="Optional. Shows on the calendar once they're a customer">
+            <Input name="birthDate" type="date" />
+          </Field>
           <Field label="Street address">
             <Input name="address" />
           </Field>
