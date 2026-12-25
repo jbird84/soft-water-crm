@@ -88,6 +88,94 @@ export type CrewData = {
   finished: { date: string; type: JobType | null }[];
 };
 
+/** A job a contractor finished, for their stats and their page in the CRM. */
+export type FinishedJob = {
+  id: string;
+  title: string;
+  jobType: JobType | null;
+  installDate: string | null;
+  arrivedAt: string | null;
+  finishedAt: string;
+  /** The day it was finished, in the business's time zone. */
+  date: string;
+  contact: { id: string; name: string; city: string | null };
+  photos: number;
+};
+
+type FinishedRow = {
+  id: string;
+  title: string;
+  job_type: JobType | null;
+  install_date: string | null;
+  arrived_at: string | null;
+  ended_at: string | null;
+  closed_at: string | null;
+  contact: { id: string; first_name: string; last_name: string; city: string | null };
+  job_photos: { count: number }[];
+};
+
+/**
+ * Jobs a contractor finished, oldest first: ended in the app, or marked
+ * completed in the CRM while they were on it.
+ */
+export async function listFinishedJobs(contractorId: string, timeZone: string): Promise<FinishedJob[]> {
+  const rows = unwrap(
+    await db()
+      .from("leads")
+      .select("id, title, job_type, install_date, arrived_at, ended_at, closed_at, contact:contacts(id, first_name, last_name, city), job_photos(count)")
+      .or(`ended_by.eq.${contractorId},and(contractor_id.eq.${contractorId},status.eq.completed)`),
+  ) as unknown as FinishedRow[];
+  return rows
+    .map((r) => {
+      const finishedAt = r.ended_at ?? r.closed_at ?? r.install_date ?? "";
+      return {
+        id: r.id,
+        title: r.title,
+        jobType: r.job_type,
+        installDate: r.install_date,
+        arrivedAt: r.arrived_at,
+        finishedAt,
+        date: finishedAt.length > 10 ? todayIn(timeZone, new Date(finishedAt)) : finishedAt,
+        contact: { id: r.contact.id, name: [r.contact.first_name, r.contact.last_name].filter(Boolean).join(" ") || "Customer", city: r.contact.city },
+        photos: r.job_photos[0]?.count ?? 0,
+      };
+    })
+    .filter((j) => j.date)
+    .sort((a, b) => a.finishedAt.localeCompare(b.finishedAt));
+}
+
+/** A job on a contractor's list that they haven't finished, for their page in the CRM. */
+export type AssignedJob = {
+  id: string;
+  title: string;
+  jobType: JobType | null;
+  installDate: string | null;
+  installTime: string | null;
+  arrivedAt: string | null;
+  contact: { id: string; name: string; city: string | null };
+};
+
+export async function listAssignedJobs(contractorId: string): Promise<AssignedJob[]> {
+  const rows = unwrap(
+    await db()
+      .from("leads")
+      .select("id, title, job_type, install_date, install_time, arrived_at, contact:contacts(id, first_name, last_name, city)")
+      .eq("contractor_id", contractorId)
+      .eq("status", "open")
+      .is("ended_at", null)
+      .order("install_date", { ascending: true, nullsFirst: false }),
+  ) as unknown as (Omit<FinishedRow, "ended_at" | "closed_at" | "job_photos"> & { install_time: string | null })[];
+  return rows.map((r) => ({
+    id: r.id,
+    title: r.title,
+    jobType: r.job_type,
+    installDate: r.install_date,
+    installTime: r.install_time,
+    arrivedAt: r.arrived_at,
+    contact: { id: r.contact.id, name: [r.contact.first_name, r.contact.last_name].filter(Boolean).join(" ") || "Customer", city: r.contact.city },
+  }));
+}
+
 export async function getCrewData(me: CrewMember): Promise<CrewData> {
   const { time_zone } = await getSettings();
   // Finished jobs leave the phone entirely: only counts stay, for My Stats.
@@ -99,7 +187,7 @@ export async function getCrewData(me: CrewMember): Promise<CrewData> {
       .eq("status", "open")
       .is("ended_at", null)
       .not("install_date", "is", null),
-    db().from("leads").select("ended_at, job_type").eq("ended_by", me.id).order("ended_at"),
+    listFinishedJobs(me.id, time_zone),
   ]);
   const jobs = (unwrap(open) as unknown as JobRow[])
     .map((r) => toJob(r, me.id))
@@ -110,10 +198,7 @@ export async function getCrewData(me: CrewMember): Promise<CrewData> {
     today: todayIn(time_zone),
     timeZone: time_zone,
     jobs,
-    finished: (unwrap(finished) as { ended_at: string; job_type: JobType | null }[]).map((r) => ({
-      date: todayIn(time_zone, new Date(r.ended_at)),
-      type: r.job_type,
-    })),
+    finished: finished.map((j) => ({ date: j.date, type: j.jobType })),
   };
 }
 

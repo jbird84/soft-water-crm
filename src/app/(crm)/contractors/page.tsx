@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { formatPhone } from "@/lib/phone";
 import { can } from "@/modules/auth/permissions";
 import { requireViewer } from "@/modules/auth/viewer";
@@ -29,9 +30,13 @@ export default async function ContractorsPage() {
             {contractors.map((c) => (
               <li key={c.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
                 <div className="flex min-w-0 items-center gap-3">
-                  <Avatar path={c.imagePath} name={c.name} />
+                  <Link href={`/contractors/${c.id}`} aria-hidden="true" tabIndex={-1}>
+                    <Avatar path={c.imagePath} name={c.name} />
+                  </Link>
                   <div className="min-w-0">
-                    <p className="font-medium text-ink">{c.name}</p>
+                    <Link href={`/contractors/${c.id}`} className="font-medium text-ink hover:underline">
+                      {c.name}
+                    </Link>
                     <p className="text-sm text-muted">
                       {[c.phone && formatPhone(c.phone), c.email].filter(Boolean).join(" · ") || "No contact info"}
                     </p>
@@ -42,9 +47,9 @@ export default async function ContractorsPage() {
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   {c.wellInstalls && <Badge color="#4a7fe0">Well installs</Badge>}
-                  <Badge>
-                    {c.openJobs} open job{c.openJobs === 1 ? "" : "s"}
-                  </Badge>
+                  <Link href={`/contractors/${c.id}`} className="text-sm font-medium text-brand-strong hover:underline">
+                    {c.openJobs} open job{c.openJobs === 1 ? "" : "s"} · Jobs and stats ›
+                  </Link>
                   {c.appAccess && <Badge color="#3f7f6c">Job app</Badge>}
                   {!c.active && <Badge>Turned off</Badge>}
                   {manage && <AppAccessButton contractor={c} />}

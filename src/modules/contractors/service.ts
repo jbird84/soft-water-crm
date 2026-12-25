@@ -71,6 +71,12 @@ export async function listContractors({ activeOnly = false } = {}): Promise<Cont
   return (await listRows({ activeOnly })).map(toContractor);
 }
 
+export async function getContractor(id: string): Promise<Contractor | null> {
+  const { data, error } = await db().from("contractors").select("*, leads!leads_contractor_id_fkey(count)").eq("leads.status", "open").eq("id", id).maybeSingle();
+  if (error) throw error;
+  return data ? toContractor(data as unknown as Row) : null;
+}
+
 export async function getContractorImage(id: string): Promise<string | null> {
   const { data } = await db().from("contractors").select("image_path").eq("id", id).maybeSingle();
   return data?.image_path ?? null;
