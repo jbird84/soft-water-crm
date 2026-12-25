@@ -4,6 +4,7 @@ import { toE164 } from "@/lib/phone";
 import { UserError } from "@/lib/result";
 import { cleanEmail } from "@/lib/validate";
 import { checkZip } from "../geo/service";
+import { moveToScheduledIfReady } from "../leads/progress";
 
 /**
  * Contacts are people, one per phone number. A contact appears on the
@@ -139,6 +140,8 @@ export async function updateContact(id: string, changes: Partial<ContactInput>) 
   const { error } = await db().from("contacts").update(patch).eq("id", id);
   if (error?.code === "23505") throw new UserError("Another contact already has that phone number.");
   if (error) throw new Error(error.message);
+  // A complete address may be the last thing a job was waiting on.
+  await moveToScheduledIfReady({ contactId: id });
 }
 
 export async function saveStripeCard(id: string, customerId: string, paymentMethodId: string | null) {

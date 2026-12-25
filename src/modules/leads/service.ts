@@ -12,6 +12,7 @@ import { contractorsForJob, type JobNeeds } from "../contractors/service";
 import { jobSnapshot, notifyContractor, type JobChange } from "../notify/jobs";
 import { toContact, upsertContact, type ContactInput, type ContactRow } from "../contacts/service";
 import { listStages, stageBySystemKey, type Stage } from "../pipeline/service";
+import { moveToScheduledIfReady } from "./progress";
 import { leadMoney, type LeadRecord, type LeadStatus, type LeadView } from "./types";
 
 type LeadRow = {
@@ -337,6 +338,7 @@ export async function assignContractor(viewer: Viewer, leadId: string, contracto
     body = `Assigned to ${data?.name ?? "a contractor"}`;
   }
   await logActivity({ contactId: lead.contactId, leadId, authorId: viewer.id, kind: "assigned", body });
+  if (contractorId) await moveToScheduledIfReady({ leadId }, viewer.id);
 }
 
 /**

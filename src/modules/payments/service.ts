@@ -5,6 +5,7 @@ import { UserError } from "@/lib/result";
 import { stripe } from "@/lib/server/stripe";
 import type { Viewer } from "../auth/viewer";
 import { getContactRow, saveStripeCard } from "../contacts/service";
+import { moveToScheduledIfReady } from "../leads/progress";
 import { getLeadRecord } from "../leads/service";
 
 export type PaymentKind = "deposit" | "full" | "balance" | "product" | "other";
@@ -31,7 +32,8 @@ export const PAYMENT_KIND_LABELS: Record<PaymentKind, string> = {
 /**
  * Records money in. Safe to call twice with the same Stripe payment intent
  * (webhook retries): the second call does nothing and returns false. Moves
- * the lead to Partially Paid or Paid when it's still in Unpaid/Partially Paid.
+ * the lead to Partially Paid or Paid when it's still in Unpaid/Partially Paid,
+ * and on to Scheduled when it's also assigned and the address is complete.
  */
 export async function recordPayment(p: {
   contactId: string;
@@ -43,7 +45,7 @@ export async function recordPayment(p: {
   note?: string | null;
   recordedBy?: string | null;
 }): Promise<boolean> {
-  return unwrap(
+  const saved = unwrap(
     await db().rpc("crm_record_payment", {
       p_contact_id: p.contactId,
       p_lead_id: p.leadId,
@@ -55,6 +57,8 @@ export async function recordPayment(p: {
       p_recorded_by: p.recordedBy ?? null,
     }),
   ) as boolean;
+  if (saved && p.leadId) await moveToScheduledIfReady({ leadId: p.leadId }, p.recordedBy ?? null);
+  return saved;
 }
 
 export async function listPaymentsForContact(contactId: string): Promise<Payment[]> {
