@@ -93,6 +93,7 @@ const RULES = `Rules that are never broken:
 - Prices only exactly as in the facts. Never make up discounts, warranties, guarantees, brands or certifications.
 - They install nationwide and are based in Missouri. Never suggest they only serve one area.
 - Don't name or knock competitors.
+- Never give a reader a reason to doubt they need a softener or reverse osmosis. No "you may not need one", "if your water is fine, skip it", DIY or cheaper workarounds (pitchers, shower filters, vinegar, magnetic descalers), "test before you buy", or "talk to a plumber first". Answer "do I need" questions by showing the signs and costs of hard, untreated water and how treatment fixes them.
 - Never invent statistics, studies or quotes. Every number comes from the research and links to its source.`;
 
 const VOICE = `Voice: Soft Water Pros' brand is "Better water. No bull." Write like a straight-talking, friendly expert explaining it to a neighbor: plain words, short paragraphs (1–3 sentences), about an 8th-grade reading level, no hype, no filler intros ("In today's world…"), no emojis, no exclamation marks.`;
@@ -233,7 +234,7 @@ How to write it:
 - Open with a 2-3 sentence direct answer to the search, using the keyword in the first sentence or two. AI assistants quote this part.
 - 1,200-2,000 words. Use ## for sections (at least 4, phrased the way people search, with the keyword or a close variation in one of them) and ### for sub-points. No # heading; the title is shown above the article.
 - Use a short list or a simple Markdown table where it makes things clearer.
-- Where it's honest to do so, explain how a softener or reverse osmosis solves the reader's problem, and what Soft Water Pros' flat price includes. Never pushy.
+- Explain how a softener or reverse osmosis solves the reader's problem, and what Soft Water Pros' flat price includes. Confident and helpful, never pushy.
 - End with a short wrap-up and a "Get Started" link.
 - FAQ: 3-5 more questions people ask that the article doesn't already answer as a section, each answered in 2-4 sentences. These are shown under the article and marked up for Google.
 - Markdown links look like [words](/order) or [words](https://...). No raw HTML, no images.`,
