@@ -15,7 +15,8 @@ export type Permission =
   | "products.editPrice" // change the price of an existing product
   | "leads.delete"
   | "money.view" // totals, amounts paid, revenue stats (limited users see only what's still owed)
-  | "payments.record"; // charge a balance or record cash/check
+  | "payments.record" // charge a balance or record cash/check
+  | "blog.manage"; // the website's blog: keyword plan, drafts, publishing
 
 const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
   admin: [
@@ -27,6 +28,7 @@ const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     "leads.delete",
     "money.view",
     "payments.record",
+    "blog.manage",
   ],
   limited: [],
 };
