@@ -11,7 +11,9 @@ const plexSans = IBM_Plex_Sans({
 export const metadata: Metadata = {
   title: { default: "Soft Water Pros CRM", template: "%s · Soft Water Pros CRM" },
   robots: { index: false, follow: false },
-  icons: { icon: "/logo.png" },
+  manifest: "/crm.webmanifest",
+  appleWebApp: { capable: true, title: "SWP CRM", statusBarStyle: "default" },
+  icons: { icon: "/logo.png", apple: "/crm-icon-180.png" },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

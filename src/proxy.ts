@@ -11,7 +11,7 @@ import { NextResponse, type NextRequest } from "next/server";
  * address (crew.letsgoh2o.com), where crew.letsgoh2o.com/login shows
  * app/crew/login. On the CRM's address, /crew sends people there.
  */
-const PUBLIC_PATHS = ["/login", "/setup", "/paid", "/api/", "/crew/login", "/crew/sw.js", "/crew/manifest.webmanifest", "/crew/icon"];
+const PUBLIC_PATHS = ["/login", "/setup", "/paid", "/api/", "/crew/login", "/crew/sw.js", "/crew/manifest.webmanifest", "/crew/icon", "/crm.webmanifest", "/crm-icon"];
 
 const isCrewPath = (pathname: string) => pathname === "/crew" || pathname.startsWith("/crew/");
 const withoutCrew = (pathname: string) => pathname.slice("/crew".length) || "/";
