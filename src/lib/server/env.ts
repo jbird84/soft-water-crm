@@ -14,9 +14,9 @@ type EnvName =
 
 /** Optional: features that use these turn themselves off when they're missing. */
 type OptionalEnvName =
-  | "RESEND_API_KEY" // email to contractors
+  | "RESEND_API_KEY" // email to contractors and the office
   | "EMAIL_FROM" // e.g. "Soft Water Pros <jobs@send.letsgoh2o.com>"
-  | "VAPID_PUBLIC_KEY" // push notifications to the contractor app
+  | "VAPID_PUBLIC_KEY" // push notifications to the contractor app and the CRM
   | "VAPID_PRIVATE_KEY"
   | "CREW_URL"; // the contractor app's address, e.g. https://crew.letsgoh2o.com
 

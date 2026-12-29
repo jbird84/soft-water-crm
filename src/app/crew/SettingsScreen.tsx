@@ -1,25 +1,14 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { isInstalled, isIphone, keyBytes, pushSupported } from "@/lib/push-client";
 import { Avatar } from "@/ui/Avatar";
 import type { AppData } from "./CrewApp";
 
 type PushState = "loading" | "on" | "off" | "blocked" | "needs-home-screen" | "unsupported";
 
-const isIphone = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-const isInstalled = () =>
-  window.matchMedia("(display-mode: standalone)").matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
-
-function keyBytes(base64: string): Uint8Array<ArrayBuffer> {
-  const padded = (base64 + "=".repeat((4 - (base64.length % 4)) % 4)).replace(/-/g, "+").replace(/_/g, "/");
-  const raw = atob(padded);
-  const bytes = new Uint8Array(new ArrayBuffer(raw.length));
-  for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
-  return bytes;
-}
-
 async function currentPushState(): Promise<PushState> {
-  if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) {
+  if (!pushSupported()) {
     return isIphone() && !isInstalled() ? "needs-home-screen" : "unsupported";
   }
   if (Notification.permission === "denied") return "blocked";

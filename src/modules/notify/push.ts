@@ -20,23 +20,44 @@ function ready(): boolean {
   return true;
 }
 
-export async function saveSubscription(contractorId: string, sub: { endpoint: string; keys: { p256dh: string; auth: string } }) {
+type Sub = { endpoint: string; keys: { p256dh: string; auth: string } };
+
+/** Whose phone or computer it is: a contractor's, or a CRM user's. */
+export type PushOwner = { contractorId: string } | { userId: string };
+
+const ownerColumn = (owner: PushOwner) =>
+  "contractorId" in owner ? { contractor_id: owner.contractorId } : { user_id: owner.userId };
+
+export async function saveSubscription(owner: PushOwner, sub: Sub) {
   unwrap(
     await db()
       .from("push_subscriptions")
-      .upsert({ contractor_id: contractorId, endpoint: sub.endpoint, p256dh: sub.keys.p256dh, auth: sub.keys.auth }, { onConflict: "endpoint" }),
+      .upsert(
+        { contractor_id: null, user_id: null, ...ownerColumn(owner), endpoint: sub.endpoint, p256dh: sub.keys.p256dh, auth: sub.keys.auth },
+        { onConflict: "endpoint" },
+      ),
   );
 }
 
-export async function removeSubscription(contractorId: string, endpoint: string) {
-  unwrap(await db().from("push_subscriptions").delete().eq("contractor_id", contractorId).eq("endpoint", endpoint));
+export async function removeSubscription(owner: PushOwner, endpoint: string) {
+  const [column, id] = Object.entries(ownerColumn(owner))[0];
+  unwrap(await db().from("push_subscriptions").delete().eq(column, id).eq("endpoint", endpoint));
 }
 
 /** Sends to every phone the contractor turned notifications on for. Returns how many got it. */
 export async function pushToContractor(contractorId: string, message: PushMessage): Promise<number> {
+  return pushTo("contractor_id", [contractorId], message);
+}
+
+/** Sends to every phone and computer these CRM users turned notifications on for. */
+export async function pushToUsers(userIds: string[], message: PushMessage): Promise<number> {
+  return userIds.length ? pushTo("user_id", userIds, message) : 0;
+}
+
+async function pushTo(column: "contractor_id" | "user_id", ids: string[], message: PushMessage): Promise<number> {
   if (!ready()) return 0;
   const subs = unwrap(
-    await db().from("push_subscriptions").select("endpoint, p256dh, auth").eq("contractor_id", contractorId),
+    await db().from("push_subscriptions").select("endpoint, p256dh, auth").in(column, ids),
   ) as { endpoint: string; p256dh: string; auth: string }[];
 
   const payload = JSON.stringify({ ...message, url: message.url ?? "/" });

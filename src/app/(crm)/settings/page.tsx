@@ -3,9 +3,11 @@ import { signOut } from "@/modules/auth/actions";
 import { can } from "@/modules/auth/permissions";
 import { requireViewer } from "@/modules/auth/viewer";
 import { listStages } from "@/modules/pipeline/service";
+import { pushPublicKey } from "@/modules/notify/push";
 import { getSettings } from "@/modules/settings/service";
 import { Button } from "@/ui/Button";
 import { Card, CardHeader, PageHeader } from "@/ui/Page";
+import { AlertsSwitch } from "./AlertsSwitch";
 import { BusinessForm, MyPasswordForm } from "./SettingsForms";
 import { StageEditor } from "./StageEditor";
 
@@ -36,6 +38,13 @@ export default async function SettingsPage() {
               Signed in as {viewer.name} ({viewer.email})
             </p>
             <MyPasswordForm />
+          </div>
+        </Card>
+
+        <Card>
+          <CardHeader title="Alerts" />
+          <div className="p-5">
+            <AlertsSwitch pushKey={pushPublicKey()} />
           </div>
         </Card>
 

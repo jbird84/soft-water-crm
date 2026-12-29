@@ -121,5 +121,24 @@ check("a write bumps the change counter", (await changes()) > before);
 const still = await changes();
 await db.query("select * from contacts");
 check("a read leaves it alone", (await changes()) === still);
+// ─── Leads that need attention ───────────────────────────────────────────────
+const oldLead = async (key, hoursAgo) =>
+  (await one(
+    "insert into leads (contact_id, stage_id, title, created_at) values ($1,$2,'Water Softener', now() - make_interval(hours => $3)) returning id",
+    [contact.id, await stage(key), hoursAgo],
+  )).id;
+const quiet = await oldLead("unpaid", 30);
+const fresh = await oldLead("paid", 2);
+const noted = await oldLead("paid", 30);
+await db.query("insert into activity (contact_id, lead_id, kind, body) values ($1,$2,'note','Called them')", [contact.id, noted]);
+const booked = await oldLead("scheduled", 30);
+const done = await oldLead("installed", 30);
+const take = async () => (await db.query("select lead_id from crm_take_stale_leads(24)")).rows.map((r) => r.lead_id);
+const taken = await take();
+check("a lead quiet for 24 hours is flagged", taken.includes(quiet));
+check("new, noted, scheduled and installed leads aren't", ![fresh, noted, booked, done].some((id) => taken.includes(id)));
+check("it isn't flagged again right away", !(await take()).includes(quiet));
+await db.query("update leads set attention_alerted_at = now() - interval '25 hours' where id = $1", [quiet]);
+check("it's flagged again a day later", (await take()).includes(quiet));
 
 console.log("all good");

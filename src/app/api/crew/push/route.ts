@@ -15,12 +15,12 @@ export async function POST(req: Request) {
   return crewRoute(async (me) => {
     const body = await read(req);
     if (!body.keys?.p256dh || !body.keys.auth) throw new UserError("Notifications couldn't be turned on.");
-    await saveSubscription(me.id, { endpoint: body.endpoint!, keys: { p256dh: body.keys.p256dh, auth: body.keys.auth } });
+    await saveSubscription({ contractorId: me.id }, { endpoint: body.endpoint!, keys: { p256dh: body.keys.p256dh, auth: body.keys.auth } });
   });
 }
 
 export async function DELETE(req: Request) {
   return crewRoute(async (me) => {
-    await removeSubscription(me.id, (await read(req)).endpoint!);
+    await removeSubscription({ contractorId: me.id }, (await read(req)).endpoint!);
   });
 }

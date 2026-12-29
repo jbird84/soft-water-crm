@@ -3,16 +3,17 @@
  * The website sends each order here when checkout starts. Creates (or reuses,
  * by phone) the contact and adds the lead to Unpaid. Returns { leadId }, which
  * the website puts in the Stripe session metadata as crmLeadId so the Stripe
- * webhook can mark the lead paid.
+ * webhook can mark the lead paid. The office is alerted once the reply is sent.
  *
  * Auth: header "Authorization: Bearer <INTAKE_SECRET>" (same value set on the
  * website and here).
  */
 import { timingSafeEqual } from "node:crypto";
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { env } from "@/lib/server/env";
 import { UserError } from "@/lib/result";
 import { createLead } from "@/modules/leads/service";
+import { alertNewLead } from "@/modules/notify/office";
 
 type IntakeBody = {
   name?: string;
@@ -65,6 +66,7 @@ export async function POST(req: Request) {
       installDate: body.installDate,
       source: "website",
     });
+    after(() => alertNewLead(leadId));
     return NextResponse.json({ leadId });
   } catch (err) {
     if (err instanceof UserError) return NextResponse.json({ error: err.message }, { status: 400 });
